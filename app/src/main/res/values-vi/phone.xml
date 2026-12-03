@@ -31,6 +31,13 @@
     <string name="phone_find_app">Tìm ứng dụng</string>
     <string name="phone_done">Xong</string>
     <string name="phone_stop">Dừng</string>
+    <string name="phone_background_operate">Thao tác</string>
+    <string name="phone_background_preview">Xem trước</string>
+    <string name="phone_background_minimize">Thu nhỏ</string>
+    <string name="phone_background_fullscreen">Toàn màn hình</string>
+    <string name="phone_background_exit_fullscreen">Thoát toàn màn hình</string>
+    <string name="phone_background_close">Đóng</string>
+    <string name="phone_background_show">Hiện bản xem trước</string>
     <string name="phone_thinking">Đang suy nghĩ</string>
     <string name="phone_waiting">Đang chờ bạn trả lời</string>
     <string name="phone_answer">Câu trả lời của bạn</string>
@@ -77,6 +84,9 @@
     <string name="phone_background_size">Kích thước màn hình</string>
     <string name="phone_background_size_description">Áp dụng từ lần yêu cầu điều khiển tiếp theo. Kích thước dp (px × 160 ÷ dpi) quyết định hiển thị được bao nhiêu; từ khoảng 600 dp ở cạnh ngắn, ứng dụng chuyển sang bố cục máy tính bảng.</string>
     <string name="phone_background_native">Gốc</string>
+    <string name="phone_background_phone_hd">720 × 1600</string>
+    <string name="phone_background_phone_fhd">1080 × 2400</string>
+    <string name="phone_background_phone_qhd">1440 × 3200</string>
     <string name="phone_background_tablet">Máy tính bảng</string>
     <string name="phone_background_dpi">Mật độ (dpi)</string>
     <string name="phone_background_custom">Tùy chỉnh</string>
@@ -85,6 +95,7 @@
     <string name="phone_background_short_side">Cạnh ngắn (px)</string>
     <string name="phone_background_long_side">Cạnh dài (px)</string>
     <string name="phone_background_size_range">Cạnh ngắn tối thiểu %1$d dp, mỗi cạnh tối đa %2$d px, mật độ từ %3$d đến %4$d dpi.</string>
+    <string name="phone_background_custom_layout">Ứng dụng sẽ bố trí cho màn hình %1$d × %2$d dp (px × 160 ÷ dpi). Từ khoảng 600 dp ở cạnh ngắn, ứng dụng dùng bố cục máy tính bảng.</string>
     <string name="phone_background_landscape">Ngang</string>
     <string name="phone_background_landscape_description">Hướng của màn hình nền. Áp dụng từ lần yêu cầu điều khiển tiếp theo.</string>
     <string name="phone_background_portrait">Dọc</string>
@@ -95,4 +106,5 @@
     <string name="phone_claim_request">“%1$s” yêu cầu điều khiển điện thoại này.</string>
     <string name="phone_claim_request_untitled">Một cuộc trò chuyện yêu cầu điều khiển điện thoại này.</string>
     <string name="phone_claim_always">Cho phép trong phiên ứng dụng này</string>
+    <string name="phone_claim_denied">Người dùng từ chối quyền điều khiển</string>
 </resources>

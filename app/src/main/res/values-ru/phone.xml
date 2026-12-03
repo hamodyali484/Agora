@@ -31,6 +31,13 @@
     <string name="phone_find_app">Найти приложение</string>
     <string name="phone_done">Готово</string>
     <string name="phone_stop">Остановить</string>
+    <string name="phone_background_operate">Управление</string>
+    <string name="phone_background_preview">Просмотр</string>
+    <string name="phone_background_minimize">Свернуть</string>
+    <string name="phone_background_fullscreen">На весь экран</string>
+    <string name="phone_background_exit_fullscreen">Выйти из полноэкранного режима</string>
+    <string name="phone_background_close">Закрыть</string>
+    <string name="phone_background_show">Показать превью</string>
     <string name="phone_thinking">Думает</string>
     <string name="phone_waiting">Ожидает вашего ответа</string>
     <string name="phone_answer">Ваш ответ</string>
@@ -77,6 +84,9 @@
     <string name="phone_background_size">Размер экрана</string>
     <string name="phone_background_size_description">Применяется при следующем захвате управления. Размер в dp (px × 160 ÷ dpi) определяет, сколько помещается; примерно с 600 dp по короткой стороне приложения переходят на планшетный макет.</string>
     <string name="phone_background_native">Исходный</string>
+    <string name="phone_background_phone_hd">720 × 1600</string>
+    <string name="phone_background_phone_fhd">1080 × 2400</string>
+    <string name="phone_background_phone_qhd">1440 × 3200</string>
     <string name="phone_background_tablet">Планшет</string>
     <string name="phone_background_dpi">Плотность (dpi)</string>
     <string name="phone_background_custom">Свой</string>
@@ -85,6 +95,7 @@
     <string name="phone_background_short_side">Короткая сторона (px)</string>
     <string name="phone_background_long_side">Длинная сторона (px)</string>
     <string name="phone_background_size_range">Короткая сторона не меньше %1$d dp, каждая сторона не больше %2$d px, плотность от %3$d до %4$d dpi.</string>
+    <string name="phone_background_custom_layout">Приложения строят макет для экрана %1$d × %2$d dp (px × 160 ÷ dpi). Примерно с 600 dp по короткой стороне они переходят на планшетный макет.</string>
     <string name="phone_background_landscape">Альбомная</string>
     <string name="phone_background_landscape_description">Ориентация фонового экрана. Применяется при следующем захвате управления.</string>
     <string name="phone_background_portrait">Портретная</string>
@@ -95,4 +106,5 @@
     <string name="phone_claim_request">«%1$s» запрашивает управление этим телефоном.</string>
     <string name="phone_claim_request_untitled">Беседа запрашивает управление этим телефоном.</string>
     <string name="phone_claim_always">Разрешить до конца сеанса приложения</string>
+    <string name="phone_claim_denied">Пользователь отклонил управление</string>
 </resources>

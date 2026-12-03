@@ -17,6 +17,8 @@ data class GenerationContext(
     val subagentModelIds: List<String>? = null,
     val subagentRecommendedModel: String? = null,
     val todoEnabled: Boolean = true,
+    /** Tool groups this session does not expose; ids match [com.newoether.agora.tool.SessionToolGroup.id]. */
+    val disabledToolGroups: Set<String> = emptySet(),
     /** Supplied only by the authorized executor, never by Provider arguments. */
     val toolEffectIdentity: RunEffectIdentity? = null,
     val accessSavedMemories: Boolean = true,
@@ -51,6 +53,7 @@ data class GenerationContext(
     /** Workers use WorkManager's foreground execution instead of starting our service. */
     val foregroundServiceManagedExternally: Boolean = false,
     val shellEnabled: Boolean = false,
+    val mcpToolsEnabled: Boolean = false,
     val shellDevices: List<com.newoether.agora.data.ShellDeviceConfig> = emptyList(),
     val sandboxEnabled: Boolean = false,
     val sandboxSharedStorageEnabled: Boolean = false,

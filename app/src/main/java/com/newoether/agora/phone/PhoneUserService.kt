@@ -20,6 +20,11 @@ class PhoneUserService(context: Context?) : IPhoneUserService.Stub() {
     override fun displayForeground(): String = displays.foreground()
     override fun displayNodes(): String = displays.nodes()
     override fun displaySetText(text: String): Boolean = displays.setText(text)
+    override fun phoneSetText(text: String): Boolean = displays.setPhoneText(text)
+    override fun displayTouch(action: Int, x: Float, y: Float, downTime: Long) {
+        // One-way: a failure has no caller to report to, and must not kill the service.
+        runCatching { displays.touch(action, x, y, downTime) }
+    }
     override fun command(command: String): ParcelFileDescriptor {
         // The image payload must never be marshalled into a Binder transaction.
         val pipe = ParcelFileDescriptor.createReliablePipe()
@@ -36,6 +41,13 @@ class PhoneUserService(context: Context?) : IPhoneUserService.Stub() {
     override fun paste(text: String): String = try {
         privilegedPaste(text)
         "ok"
+    } catch (error: Exception) { "${error.javaClass.simpleName}: ${error.message}" }
+    override fun displayPaste(text: String): String = try {
+        displays.paste(text)
+        "ok"
+    } catch (error: IllegalStateException) {
+        if (error.message == PhoneVirtualDisplayHost.ERROR_DISPLAY_MISSING) throw error
+        "${error.javaClass.simpleName}: ${error.message}"
     } catch (error: Exception) { "${error.javaClass.simpleName}: ${error.message}" }
     override fun destroy() {
         displays.close()
@@ -92,8 +104,12 @@ internal fun phoneProcess(arguments: List<String>, rootEntryMarker: String? = nu
     } finally { process.destroyForcibly() }
 }
 
+internal fun phonePasteKeyCommand(displayId: Int): List<String> =
+    if (displayId == android.view.Display.DEFAULT_DISPLAY) listOf("input", "keyevent", "279")
+    else listOf("input", "-d", displayId.toString(), "keyevent", "279")
+
 /** Hidden clipboard API is used only inside a privileged app_process/UserService process. */
-private fun privilegedPaste(text: String) {
+internal fun privilegedPaste(text: String, displayId: Int = android.view.Display.DEFAULT_DISPLAY) {
     val manager = Class.forName("android.os.ServiceManager")
     val binder = manager.getMethod("getService", String::class.java).invoke(null, "clipboard") as IBinder
     val stub = Class.forName("android.content.IClipboard\$Stub")
@@ -115,7 +131,7 @@ private fun privilegedPaste(text: String) {
     val previous = get.invoke(clipboard, *arguments(get.parameterTypes)) as? ClipData
     try {
         set.invoke(clipboard, *arguments(set.parameterTypes, ClipData.newPlainText("Agora", text)))
-        phoneProcess(listOf("input", "keyevent", "279"))
+        phoneProcess(phonePasteKeyCommand(displayId))
         // The focused app handles the key asynchronously and reads the clip after dispatch returns.
         Thread.sleep(300)
     } finally {
@@ -125,6 +141,25 @@ private fun privilegedPaste(text: String) {
             if (clear != null) clear.invoke(clipboard, *arguments(clear.parameterTypes))
             else set.invoke(clipboard, *arguments(set.parameterTypes, ClipData.newPlainText("", "")))
         }
+    }
+}
+
+/** Root's ACTION_SET_TEXT entry; prints "ok" when the phone's focused field took the text. */
+object PhoneRootSetText {
+    @JvmStatic fun main(arguments: Array<String>) {
+        // UiAutomation delivers its connection on the main looper, so the work runs beside it.
+        @Suppress("DEPRECATION") android.os.Looper.prepareMainLooper()
+        Thread {
+            val done = runCatching {
+                require(arguments.size == 1)
+                val text = String(android.util.Base64.decode(arguments[0], android.util.Base64.NO_WRAP), Charsets.UTF_8)
+                PhoneVirtualDisplayHost(null).setPhoneText(text)
+            }.getOrDefault(false)
+            println(if (done) "ok" else "none")
+            System.out.flush()
+            kotlin.system.exitProcess(0)
+        }.apply { isDaemon = true; start() }
+        android.os.Looper.loop()
     }
 }
 

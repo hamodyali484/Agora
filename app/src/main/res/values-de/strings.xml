@@ -280,8 +280,10 @@
     <string name="options">Optionen</string>
     <string name="video_thumbnail">Video-Vorschaubild</string>
     <string name="play">Abspielen</string>
+    <string name="pause">Pausieren</string>
     <string name="video_preview">Videovorschau</string>
     <string name="video_playback_failed">Dieses Video kann nicht abgespielt werden. Die Datei fehlt möglicherweise oder ist beschädigt.</string>
+    <string name="audio_playback_failed">Dieses Audio kann nicht abgespielt werden. Die Datei fehlt möglicherweise oder ist beschädigt.</string>
     <string name="total_tokens">Gesamt: %1$d Tokens</string>
     <string name="welcome_to_agora">Willkommen bei Agora.</string>
     <string name="database_incompatible">Datenbank inkompatibel</string>
@@ -905,6 +907,10 @@
     <string name="tool_agent_results_empty">Keine Ergebnisse von Unteragenten zurückgegeben</string>
     <string name="markdown_link_file_missing">Datei nicht gefunden</string>
     <string name="markdown_link_file_unavailable">Diese Datei kann nicht geöffnet werden</string>
+    <string name="markdown_link_file_downloading">Datei wird heruntergeladen…</string>
+    <string name="markdown_audio_downloading">Wird heruntergeladen: %1$d%%…</string>
+    <string name="markdown_link_file_downloaded">Heruntergeladen</string>
+    <string name="markdown_link_file_too_large">Die Datei ist größer als 512 MB</string>
     <string name="markdown_link_shared_storage_required">Gewähre Zugriff auf alle Dateien, um Links zum gemeinsamen Speicher zu öffnen</string>
     <string name="markdown_link_no_handler">Keine App kann diesen Link öffnen</string>
     <string name="storage_title">Speicher</string>
@@ -937,15 +943,24 @@
     <string name="usage_activity">Aktivität</string>
     <string name="usage_metric_tokens">Tokens</string>
     <string name="usage_metric_requests">Anfragen</string>
-    <string name="usage_day_tokens">%1$s · %2$s Tokens</string>
-    <string name="usage_day_requests">%1$s · %2$s Anfragen</string>
+    <plurals name="usage_day_tokens">
+        <item quantity="one">%1$s · %2$s Token</item>
+        <item quantity="other">%1$s · %2$s Tokens</item>
+    </plurals>
+    <plurals name="usage_day_requests">
+        <item quantity="one">%1$s · %2$s Anfrage</item>
+        <item quantity="other">%1$s · %2$s Anfragen</item>
+    </plurals>
     <string name="usage_less">Weniger</string>
     <string name="usage_more">Mehr</string>
     <string name="usage_overview">Übersicht</string>
     <string name="usage_total_tokens">Tokens gesamt</string>
     <string name="usage_total_requests">Anfragen</string>
     <string name="usage_streak">Aktuelle Serie</string>
-    <string name="usage_streak_days">%1$d Tage</string>
+    <plurals name="usage_streak_days">
+        <item quantity="one">%1$d Tag</item>
+        <item quantity="other">%1$d Tage</item>
+    </plurals>
     <string name="usage_longest_streak">Längste Serie</string>
     <string name="usage_tokens">Token-Statistik</string>
     <string name="usage_period_week">7 Tage</string>
@@ -960,4 +975,11 @@
             <string name="usage_chart_weekly">Tokens pro Woche</string>
             <string name="usage_by_model">Tokens pro Modell</string>
         <string name="usage_other">Sonstige</string>
+    <string name="session_tools_header">%1$d / %2$d (%3$d Tokens)</string>
+    <string name="session_tools_group_meta">%1$d Werkzeuge (%2$d Tokens)</string>
+    <string name="session_tools_tokens">%1$d Tokens</string>
+    <string name="session_tools_off_switch">In dieser Sitzung aus</string>
+    <string name="session_tools_off_empty">Keine Werkzeuge verfügbar</string>
+    <string name="session_tools_off_low_context">Wird im Modus mit kleinem Kontext nicht gesendet</string>
+    <string name="session_tools_failed">Werkzeugliste konnte nicht gelesen werden</string>
 </resources>

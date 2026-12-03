@@ -3,6 +3,7 @@ package com.newoether.agora.webui
 import android.content.Context
 import com.newoether.agora.data.ShellDeviceConfig
 import com.newoether.agora.model.ChatMessage
+import com.newoether.agora.sandbox.SandboxManager
 import com.newoether.agora.tool.FileTransferEndpoint
 import com.newoether.agora.tool.TRANSFER_MAX_BYTES
 import com.newoether.agora.tool.transferLong
@@ -10,8 +11,8 @@ import com.newoether.agora.util.ShellClient
 import com.newoether.agora.ui.chat.message.LOCAL_SANDBOX_SERVER
 import com.newoether.agora.ui.chat.message.LocalFileResolution
 import com.newoether.agora.ui.chat.message.MarkdownDocumentReferenceHandler
-import com.newoether.agora.ui.chat.message.MarkdownLinkTarget
-import com.newoether.agora.ui.chat.message.classifyMarkdownLink
+import com.newoether.agora.ui.chat.message.MarkdownDestination
+import com.newoether.agora.ui.chat.message.resolveMarkdownDestination
 import com.newoether.agora.ui.chat.message.embedHtmlVideoTags
 import com.newoether.agora.ui.chat.message.embedStandaloneVideoPaths
 import com.newoether.agora.ui.chat.message.markdownImageLink
@@ -76,7 +77,7 @@ internal fun ChatMessage.ownsMarkdownVideo(link: String, sourceStart: Int, docum
  * other files and other devices stay inert in the browser.
  */
 internal fun ChatMessage.ownsMarkdownLinkedMedia(link: String, document: String): Boolean {
-    if (linkedMediaMimeType(link) == null || classifyMarkdownLink(link) !is MarkdownLinkTarget.Local) return false
+    if (linkedMediaMimeType(link) == null || resolveMarkdownDestination(link) !is MarkdownDestination.File) return false
     val source = markdownDocumentText(document) ?: return false
     return namesLinkDestination(source, link)
 }
@@ -85,6 +86,8 @@ internal fun ChatMessage.ownsMarkdownLinkedMedia(link: String, document: String)
 internal class WebUiMarkdownVideos(
     private val context: Context,
     private val devices: () -> List<ShellDeviceConfig>,
+    private val sandboxEnabled: () -> Boolean = { false },
+    private val sandbox: () -> SandboxManager? = { null },
     private val loadMessage: suspend (String, String) -> ChatMessage?,
 ) {
     suspend fun open(
@@ -102,9 +105,17 @@ internal class WebUiMarkdownVideos(
         val mimeType = videoMimeType(destination)
         val shell = parseShellMediaLink(destination)
         if (shell == null || shell.server.equals(LOCAL_SANDBOX_SERVER, ignoreCase = true)) {
-            val target = classifyMarkdownLink(destination) as? MarkdownLinkTarget.Local ?: return null
+            val target = resolveMarkdownDestination(destination) as? MarkdownDestination.File
+            if (target != null) {
+                val file = withContext(Dispatchers.IO) {
+                    (resolveLocalFileTarget(context, target.target) as? LocalFileResolution.Ready)?.file
+                } ?: return null
+                return WebUiMarkdownVideoSource.Local(file, mimeType)
+            }
+            if (shell == null || !sandboxEnabled()) return null
+            val manager = sandbox()?.takeIf { it.isAvailable() } ?: return null
             val file = withContext(Dispatchers.IO) {
-                (resolveLocalFileTarget(context, target.file) as? LocalFileResolution.Ready)?.file
+                runCatching { manager.resolveHostFile(shell.path) }.getOrNull()?.takeIf { it.isFile }
             } ?: return null
             return WebUiMarkdownVideoSource.Local(file, mimeType)
         }
@@ -141,9 +152,9 @@ internal class WebUiMarkdownVideos(
         val message = loadMessage(conversationId, messageId)?.takeIf { it.id == messageId } ?: return null
         val owned = withContext(Dispatchers.Default) { message.ownsMarkdownLinkedMedia(link, document) }
         if (!owned) return null
-        val target = classifyMarkdownLink(link) as? MarkdownLinkTarget.Local ?: return null
+        val target = resolveMarkdownDestination(link) as? MarkdownDestination.File ?: return null
         val file = withContext(Dispatchers.IO) {
-            (resolveLocalFileTarget(context, target.file) as? LocalFileResolution.Ready)?.file
+            (resolveLocalFileTarget(context, target.target) as? LocalFileResolution.Ready)?.file
         } ?: return null
         return WebUiMarkdownVideoSource.Local(file, mimeType)
     }

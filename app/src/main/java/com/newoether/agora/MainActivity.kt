@@ -39,6 +39,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.newoether.agora.data.SettingsManager
+import com.newoether.agora.data.codeBlockFontSizeSp
 import com.newoether.agora.service.AgoraForegroundService
 import com.newoether.agora.service.AppForegroundTracker
 import com.newoether.agora.ui.chat.ChatApp
@@ -68,6 +69,7 @@ class MainActivity : ComponentActivity() {
 
     private val notificationConversationId = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     private val processTextInbox = ProcessTextInbox()
+    private val shareInbox = ShareInbox()
 
     companion object {
         const val EXTRA_CONVERSATION_ID = "com.newoether.agora.extra.CONVERSATION_ID"
@@ -91,6 +93,10 @@ class MainActivity : ComponentActivity() {
         processTextInbox.restore(restoredProcessText)
         savedStateRegistry.registerSavedStateProvider(ProcessTextInbox.SAVED_STATE_KEY, processTextInbox::save)
         if (restoredProcessText == null) processTextInbox.receive(intent)
+        val restoredShare = savedStateRegistry.consumeRestoredStateForKey(ShareInbox.SAVED_STATE_KEY)
+        shareInbox.restore(restoredShare)
+        savedStateRegistry.registerSavedStateProvider(ShareInbox.SAVED_STATE_KEY, shareInbox::save)
+        if (restoredShare == null) receiveShare(intent)
         handleNavigationIntent(intent)
 
         com.newoether.agora.util.DebugLog.init(this)
@@ -142,6 +148,7 @@ class MainActivity : ComponentActivity() {
             val dynamicColor by settingsManager.dynamicColor.collectAsState(initial = com.newoether.agora.data.DEFAULT_DYNAMIC_COLOR)
             val fontPreference by settingsManager.fontPreference.collectAsState(initial = "app_default")
             val customFontPath by settingsManager.customFontPath.collectAsState(initial = "")
+            val codeBlockFontSizeSp by settingsManager.codeBlockFontSizeSp.collectAsState(initial = com.newoether.agora.data.DEFAULT_CODE_BLOCK_FONT_SIZE_SP)
             val appReduceMotion by settingsManager.reduceMotion.collectAsState(initial = false)
 
             val themeModeEnum = try { com.newoether.agora.ui.theme.ThemeMode.valueOf(themeMode) } catch (_: Exception) { com.newoether.agora.ui.theme.ThemeMode.FOLLOW_DEVICE }
@@ -169,7 +176,8 @@ class MainActivity : ComponentActivity() {
                 schemeStyle = schemeStyle,
                 dynamicColor = dynamicColor,
                 fontPreference = fontPreference,
-                customFontPath = customFontPath
+                customFontPath = customFontPath,
+                codeBlockFontSizeSp = codeBlockFontSizeSp,
             ) {
                 ProvideAgoraMotionPolicy(appReduceMotion = appReduceMotion) {
                 val activity = LocalActivity.current
@@ -235,6 +243,7 @@ class MainActivity : ComponentActivity() {
                         }
                         false -> {
                             val processTextRequests by processTextInbox.requests.collectAsState()
+                            val shareRequests by shareInbox.requests.collectAsState()
                             MainNavigation(
                                 viewModel = viewModel,
                                 settingsManager = settingsManager,
@@ -245,6 +254,8 @@ class MainActivity : ComponentActivity() {
                                 screenshotDestination = intent?.getStringExtra(EXTRA_SCREENSHOT_DESTINATION),
                                 processTextRequest = processTextRequests.firstOrNull(),
                                 onProcessTextConsumed = processTextInbox::consume,
+                                shareRequest = shareRequests.firstOrNull(),
+                                onShareConsumed = shareInbox::consume,
                             )
                         }
                     }
@@ -274,7 +285,18 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         processTextInbox.receive(intent)
+        receiveShare(intent)
         handleNavigationIntent(intent)
+    }
+
+    /**
+     * The share trampoline already copied the sender's streams into app cache, so the forwarded
+     * payload is safe to hold across activity recreation.
+     */
+    private fun receiveShare(intent: Intent?) {
+        val raw = intent?.getStringExtra(EXTRA_SHARE_REQUEST) ?: return
+        intent.removeExtra(EXTRA_SHARE_REQUEST)
+        shareInbox.enqueue(shareRequestFromJson(raw) ?: return)
     }
 
     private fun handleNavigationIntent(intent: Intent?) {
@@ -296,6 +318,8 @@ fun MainNavigation(
     screenshotDestination: String? = null,
     processTextRequest: ProcessTextRequest? = null,
     onProcessTextConsumed: (String) -> Unit = {},
+    shareRequest: ShareRequest? = null,
+    onShareConsumed: (String) -> Unit = {},
 ) {
     val appContext = LocalContext.current.applicationContext
     val motionPolicy = LocalAgoraMotionPolicy.current
@@ -390,34 +414,40 @@ fun MainNavigation(
         pdfViewerSelection = selection
     }
     var pdfPreviewFromDialog by remember { mutableStateOf(false) }
+    // Selected text and shares always start their own conversation, never the one already open.
+    val presentIngressConversation: () -> Unit = {
+        viewModel.createNewChat()
+        showSettings = false
+        showRemote = false
+        showTasks = false
+        taskToOpen = null
+        taskEditorSession.clear()
+        viewModel.mediaPreview.clear()
+        mediaPreviewTarget = null
+        pdfPreviewFromDialog = false
+        topLevelPresentation.present(TopLevelPresentation.CHAT)
+    }
     LaunchedEffect(processTextRequest?.id) {
-        if (processTextRequest != null) {
-            // Selected text always starts its own conversation, never the one already open.
-            viewModel.createNewChat()
-            showSettings = false
-            showRemote = false
-            showTasks = false
-            taskToOpen = null
-            taskEditorSession.clear()
-            viewModel.mediaPreview.clear()
-            mediaPreviewTarget = null
-            pdfPreviewFromDialog = false
-            topLevelPresentation.present(TopLevelPresentation.CHAT)
-        }
+        if (processTextRequest != null) presentIngressConversation()
+    }
+    LaunchedEffect(shareRequest?.id) {
+        // A rejected-only share has nothing to attach; the composer reports it in place.
+        if (shareRequest?.hasContent == true) presentIngressConversation()
     }
     val hapticsEnabled by viewModel.settings.hapticsEnabled.collectAsState()
     val autoWrapCodeBlocks by viewModel.settings.autoWrapCodeBlocks.collectAsState()
     val pdfPages by viewModel.mediaPreview.pdfPages.collectAsState()
+    val textPreviewOpen = viewModel.mediaPreview.fileContent.collectAsState().value != null
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarVersionState = remember { mutableIntStateOf(0) }
     var snackbarVersion by snackbarVersionState
     val accessibilityManager = LocalAccessibilityManager.current
     var chatSnackbarOffset by remember { mutableStateOf(0.dp) }
     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    // Full-screen media viewer, Settings, Tasks and Remote sit at the bottom (nav-bar inset only),
-    // like the Settings pages; in chat the snackbar floats above the bottom bar. The
+    // Full-screen media and text viewers, Settings, Tasks and Remote sit at the bottom (nav-bar
+    // inset only), like the Settings pages; in chat the snackbar floats above the bottom bar. The
     // animateDpAsState below turns the change into a rise/fall animation.
-    val targetSnackbarPadding = if (showSettings || mediaPreviewTarget != null || showTasks || showRemote) {
+    val targetSnackbarPadding = if (showSettings || mediaPreviewTarget != null || textPreviewOpen || showTasks || showRemote) {
         navBarPadding
     } else {
         chatSnackbarOffset
@@ -497,12 +527,16 @@ fun MainNavigation(
                 LocalShellMarkdownMedia provides viewModel.shellMarkdownMedia,
                 LocalSnackbarMessage provides { message -> viewModel.emitSnackbar(message) },
                 com.newoether.agora.ui.chat.bottombar.LocalSpeechInput provides viewModel.speechInput,
+                com.newoether.agora.viewmodel.LocalSpeechOutput provides viewModel.speechOutput,
+                com.newoether.agora.viewmodel.LocalVoiceChat provides viewModel.voiceChat,
             ) {
                 ChatApp(
                     viewModel = viewModel,
                     initialComposerFocusReady = initialComposerFocusReady,
                     processTextRequest = processTextRequest,
                     onProcessTextConsumed = onProcessTextConsumed,
+                    shareRequest = shareRequest,
+                    onShareConsumed = onShareConsumed,
                     onNavigateBack = subagentParentId?.takeIf { !isNewChatMode }?.let { parent ->
                         { viewModel.selectConversation(parent); Unit }
                     } ?: taskHistoryPreview.backTaskId(currentConversationId, isNewChatMode)

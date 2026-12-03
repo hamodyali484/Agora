@@ -641,8 +641,10 @@ protocol names and remain stable.
 
 Memory entries belong to Agora's named internal store, while file_* tools target device files.
 Memory read/edit path and missing-entry errors suggest file_read with server. Bare Markdown disk reads
-remain legal and receive an additive memory_read hint. Active-memory replace mode and its default,
-all argument schemas and edit operations remain unchanged. Only exact unmodified built-in prompt
+remain legal and receive an additive memory_read hint. `active_memory_update` requires an explicit `mode`
+in its schema and execution. Missing, blank or unknown modes fail without writing; no implicit replace
+remains. Historical stored conversation rows keep their original arguments and read-side presentation.
+Other argument schemas and edit operations remain unchanged. Only exact unmodified built-in prompt
 versions are migrated; custom prompts and stored conversation history are never renamed in place.
 
 ## 8.14 Isolated Subagents
@@ -752,11 +754,12 @@ Compact success suppression, and exactly one final result after Compact/ordinary
 
 ## 9. Context assembly contract in module terms
 
-Global `todoEnabled` and `subagentToolsEnabled` preferences default on and are frozen with other
-permission switches when a generation context is captured. Request preparation and context-display
-projection may narrow delegation access for children but must never turn a disabled permission on.
-Compact narrows both to false. Disabling these tools does not delete lists, cancel admitted children,
-remove existing navigation or suppress ordinary completion delivery.
+Global `todoEnabled` (default on), `subagentToolsEnabled` (default off), and `mcpToolsEnabled`
+(default off) preferences are frozen with other permission switches when a generation context is
+captured. Request preparation and context-display projection may narrow delegation access for
+children but must never turn a disabled permission on. Compact narrows them to false. Disabling
+these tools does not delete lists, cancel admitted children, remove existing navigation or suppress
+ordinary completion delivery.
 
 `GenerationApiPathBuilder` receives one immutable durable snapshot and a requested parent ID. It
 walks only that parent chain, stops at the first successful Compact encountered upward, expands

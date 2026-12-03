@@ -31,6 +31,13 @@
     <string name="phone_find_app">Find an app</string>
     <string name="phone_done">Done</string>
     <string name="phone_stop">Stop</string>
+    <string name="phone_background_operate">Operate</string>
+    <string name="phone_background_preview">Preview</string>
+    <string name="phone_background_minimize">Minimize</string>
+    <string name="phone_background_fullscreen">Full Screen</string>
+    <string name="phone_background_exit_fullscreen">Exit Full Screen</string>
+    <string name="phone_background_close">Close</string>
+    <string name="phone_background_show">Show Preview</string>
     <string name="phone_thinking">Thinking</string>
     <string name="phone_waiting">Waiting for you</string>
     <string name="phone_answer">Your answer</string>
@@ -77,6 +84,9 @@
     <string name="phone_background_size">Screen Size</string>
     <string name="phone_background_size_description">Applies at the next claim. The size in dp (px × 160 ÷ dpi) sets how much fits; from about 600 dp on the short side, apps switch to tablet layouts.</string>
     <string name="phone_background_native">Native</string>
+    <string name="phone_background_phone_hd">720 × 1600</string>
+    <string name="phone_background_phone_fhd">1080 × 2400</string>
+    <string name="phone_background_phone_qhd">1440 × 3200</string>
     <string name="phone_background_tablet">Tablet</string>
     <string name="phone_background_dpi">Density (dpi)</string>
     <string name="phone_background_custom">Custom</string>
@@ -85,6 +95,7 @@
     <string name="phone_background_short_side">Short side (px)</string>
     <string name="phone_background_long_side">Long side (px)</string>
     <string name="phone_background_size_range">Short side at least %1$d dp, each side at most %2$d px, density %3$d to %4$d dpi.</string>
+    <string name="phone_background_custom_layout">Apps lay out for a %1$d × %2$d dp screen (px × 160 ÷ dpi). From about 600 dp on the short side, they use tablet layouts.</string>
     <string name="phone_background_landscape">Landscape</string>
     <string name="phone_background_landscape_description">How the background screen is laid out. Applies at the next claim.</string>
     <string name="phone_background_portrait">Portrait</string>
@@ -95,4 +106,5 @@
     <string name="phone_claim_request">“%1$s” requests control of this phone.</string>
     <string name="phone_claim_request_untitled">A conversation requests control of this phone.</string>
     <string name="phone_claim_always">Allow for this app session</string>
+    <string name="phone_claim_denied">Claim denied by user</string>
 </resources>

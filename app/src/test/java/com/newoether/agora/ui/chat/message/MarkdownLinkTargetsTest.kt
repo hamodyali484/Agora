@@ -1,7 +1,9 @@
 package com.newoether.agora.ui.chat.message
 
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -10,41 +12,91 @@ class MarkdownLinkTargetsTest {
     @Test
     fun networkSchemesStayRemote() {
         assertEquals(
-            MarkdownLinkTarget.Remote("https://example.com/a?b=1"),
-            classifyMarkdownLink("https://example.com/a?b=1"),
+            MarkdownDestination.Web("https://example.com/a?b=1"),
+            resolveMarkdownDestination("https://example.com/a?b=1"),
         )
-        assertEquals(MarkdownLinkTarget.Remote("mailto:a@b.c"), classifyMarkdownLink("mailto:a@b.c"))
+        assertEquals(MarkdownDestination.Web("mailto:a@b.c"), resolveMarkdownDestination("mailto:a@b.c"))
     }
 
     @Test
     fun sandboxLinkResolvesUnderHome() {
         assertEquals(
-            MarkdownLinkTarget.Local(LocalFileTarget(LocalFileRoot.SANDBOX_HOME, "attachments/a.mp4")),
-            classifyMarkdownLink("shell://Local%20Sandbox/home/agora/attachments/a.mp4"),
+            MarkdownDestination.File(LocalFileTarget(LocalFileRoot.SANDBOX_HOME, "attachments/a.mp4")),
+            resolveMarkdownDestination("shell://Local%20Sandbox/home/agora/attachments/a.mp4"),
         )
         assertEquals(
-            MarkdownLinkTarget.Local(LocalFileTarget(LocalFileRoot.SANDBOX_HOME, "notes.md")),
-            classifyMarkdownLink("/home/agora/notes.md"),
+            MarkdownDestination.File(LocalFileTarget(LocalFileRoot.SANDBOX_HOME, "notes.md")),
+            resolveMarkdownDestination("/home/agora/notes.md"),
         )
+    }
+
+    @Test
+    fun sandboxSpellingOfSharedStorageJoinsTheSameRoot() {
+        val expected = MarkdownDestination.File(LocalFileTarget(LocalFileRoot.SHARED_STORAGE, "Download/a.pdf"))
+        assertEquals(expected, resolveMarkdownDestination("shell://Local Sandbox/storage/emulated/0/Download/a.pdf"))
+        assertEquals(expected, resolveMarkdownDestination("shell://Local%20Sandbox/mnt/shared/Download/a.pdf"))
     }
 
     @Test
     fun sharedStorageSpellingsShareOneRoot() {
-        val expected = MarkdownLinkTarget.Local(LocalFileTarget(LocalFileRoot.SHARED_STORAGE, "Download/a.pdf"))
-        assertEquals(expected, classifyMarkdownLink("/storage/emulated/0/Download/a.pdf"))
-        assertEquals(expected, classifyMarkdownLink("/mnt/shared/Download/a.pdf"))
-        assertEquals(expected, classifyMarkdownLink("/storage/self/primary/Download/a.pdf"))
+        val expected = MarkdownDestination.File(LocalFileTarget(LocalFileRoot.SHARED_STORAGE, "Download/a.pdf"))
+        assertEquals(expected, resolveMarkdownDestination("/storage/emulated/0/Download/a.pdf"))
+        assertEquals(expected, resolveMarkdownDestination("/mnt/shared/Download/a.pdf"))
+        assertEquals(expected, resolveMarkdownDestination("/storage/self/primary/Download/a.pdf"))
+    }
+
+    @Test
+    fun handWrittenPathsDecodePercentAndAcceptSdcard() {
+        assertEquals(
+            MarkdownDestination.File(LocalFileTarget(LocalFileRoot.SHARED_STORAGE, "Download/a b.png")),
+            resolveMarkdownDestination("/storage/emulated/0/Download/a%20b.png"),
+        )
+        assertEquals(
+            MarkdownDestination.File(LocalFileTarget(LocalFileRoot.SHARED_STORAGE, "Download/a.pdf")),
+            resolveMarkdownDestination("/sdcard/Download/a.pdf"),
+        )
+        // A malformed escape keeps the literal percent sign instead of dropping the destination.
+        assertEquals(
+            MarkdownDestination.File(LocalFileTarget(LocalFileRoot.SHARED_STORAGE, "100%.png")),
+            resolveMarkdownDestination("/mnt/shared/100%.png"),
+        )
+    }
+
+    @Test
+    fun otherDevicesKeepTheirServerAndPath() {
+        assertEquals(
+            MarkdownDestination.Device(ShellMediaLink("Local Sandbox", "/etc/passwd")),
+            resolveMarkdownDestination("shell://Local%20Sandbox/etc/passwd"),
+        )
+        assertEquals(
+            MarkdownDestination.Device(ShellMediaLink("Workstation", "F:/out/a.png")),
+            resolveMarkdownDestination("shell://Workstation/F:/out/a.png"),
+        )
+        assertEquals(
+            MarkdownDestination.Device(ShellMediaLink("OnePlus 13T", "/storage/emulated/0/Download/a.pdf")),
+            resolveMarkdownDestination("shell://OnePlus%2013T/storage/emulated/0/Download/a.pdf"),
+        )
+    }
+
+    @Test
+    fun fileUrlsFoldToTheSameLocalRoots() {
+        val shared = MarkdownDestination.File(LocalFileTarget(LocalFileRoot.SHARED_STORAGE, "Download/a b.png"))
+        assertEquals(shared, resolveMarkdownDestination("file:///sdcard/Download/a%20b.png"))
+        assertEquals(shared, resolveMarkdownDestination("file://localhost/storage/emulated/0/Download/a%20b.png"))
+        assertEquals(
+            MarkdownDestination.File(LocalFileTarget(LocalFileRoot.SANDBOX_HOME, "out/a.png")),
+            resolveMarkdownDestination("file:///home/agora/out/a.png"),
+        )
+        assertNull(resolveMarkdownDestination("file:///etc/passwd"))
     }
 
     @Test
     fun unsupportedDestinationsStayInert() {
-        assertNull(classifyMarkdownLink("file:///home/agora/a.png"))
-        assertNull(classifyMarkdownLink("javascript:alert(1)"))
-        assertNull(classifyMarkdownLink("/etc/passwd"))
-        assertNull(classifyMarkdownLink("/home/agora"))
-        assertNull(classifyMarkdownLink("shell://Workstation/F:/out/a.png"))
-        assertNull(classifyMarkdownLink("/home/agora/../../etc/passwd"))
-        assertNull(classifyMarkdownLink("/storage/emulated/0/../etc/passwd"))
+        assertNull(resolveMarkdownDestination("javascript:alert(1)"))
+        assertNull(resolveMarkdownDestination("/etc/passwd"))
+        assertNull(resolveMarkdownDestination("/home/agora"))
+        assertNull(resolveMarkdownDestination("/home/agora/../../etc/passwd"))
+        assertNull(resolveMarkdownDestination("/storage/emulated/0/../etc/passwd"))
     }
 
     @Test
@@ -60,11 +112,29 @@ class MarkdownLinkTargetsTest {
     }
 
     @Test
+    fun inlineMediaPlaceholderLeavesTapsToItsCard() {
+        val audio = "shell://Quantum/F:/out/a.wav"
+        val text = buildAnnotatedString {
+            append("听 ")
+            appendInlineContent("image_$audio", audio)
+            append(" /home/agora/b.png")
+        }
+        assertNull(markdownLinkAt(text, 2))
+        assertNull(markdownLinkAt(text, 2 + audio.indexOf("out")))
+        assertEquals("/home/agora/b.png", markdownLinkAt(text, text.text.indexOf("b.png")))
+    }
+
+    @Test
     fun bareProsePathIsTappableAcrossItsSpelling() {
         val text = AnnotatedString("见 /home/agora/out/a.png，然后")
         assertEquals("/home/agora/out/a.png", markdownLinkAt(text, text.indexOf("out")))
         assertEquals("/home/agora/out/a.png", markdownLinkAt(text, text.indexOf("/home")))
         assertNull(markdownLinkAt(AnnotatedString("见 home/agora/out/a.png"), 6))
+        val shell = AnnotatedString("见 shell://Local%20Sandbox/tmp/report.pdf，然后")
+        assertEquals(
+            "shell://Local%20Sandbox/tmp/report.pdf",
+            markdownLinkAt(shell, shell.indexOf("report")),
+        )
     }
 
     @Test
@@ -100,12 +170,19 @@ class MarkdownLinkTargetsTest {
     }
 
     @Test
-    fun videoSourcesStayInsideSandboxHomeOrResolveToTheirConchDevice() {
+    fun videoSourcesResolveLocalRootsSandboxRootfsAndConchDevices() {
         assertEquals(
             MarkdownVideoSource.Local(LocalFileTarget(LocalFileRoot.SANDBOX_HOME, "clips/a.mp4")),
             markdownVideoSource("shell://Local Sandbox/home/agora/clips/a.mp4"),
         )
-        assertNull(markdownVideoSource("shell://Local Sandbox/etc/a.mp4"))
+        assertEquals(
+            MarkdownVideoSource.Conch("Local Sandbox", "/tmp/a.mp4"),
+            markdownVideoSource("shell://Local%20Sandbox/tmp/a.mp4"),
+        )
+        assertEquals(
+            MarkdownVideoSource.Conch("Local Sandbox", "/etc/a.mp4"),
+            markdownVideoSource("shell://Local Sandbox/etc/a.mp4"),
+        )
         assertEquals(
             MarkdownVideoSource.Conch("Workstation", "F:/out/a.mp4"),
             markdownVideoSource("shell://Workstation/F:/out/a.mp4"),
@@ -155,5 +232,93 @@ class MarkdownLinkTargetsTest {
         assertEquals(start, range.start)
         assertEquals(start + url.length, range.end)
         assertEquals(url, (range.item as LinkAnnotation.Url).url)
+    }
+
+    @Test
+    fun audioDestinationsNeverJoinTheImageSnapshotStore() {
+        val conch = "shell://OnePlus%2013T/data/data/com.termux/files/home/wusong_tuned.mp3"
+        assertEquals(conch, markdownAudioLink(conch))
+        assertNull(markdownImageSnapshotKey(conch))
+        assertNull(markdownVideoLink(conch))
+        assertEquals("https://example.com/a.flac?v=1", markdownAudioLink("https://example.com/a.flac?v=1"))
+        assertNull(markdownImageSnapshotKey("https://example.com/a.flac?v=1"))
+        assertEquals("/storage/emulated/0/Music/a.ogg", markdownAudioLink("/storage/emulated/0/Music/a.ogg"))
+        assertNull(markdownImageSnapshotKey("/storage/emulated/0/Music/a.ogg"))
+        assertNull(markdownAudioLink("/data/data/com.termux/files/home/wusong_tuned.mp3"))
+        assertNull(markdownAudioLink("https://example.com/a.png"))
+    }
+
+    @Test
+    fun audioSourcesResolveLocalRootsSandboxRootfsAndConchDevices() {
+        assertEquals(
+            MarkdownAudioSource.Local(LocalFileTarget(LocalFileRoot.SANDBOX_HOME, "music/a.mp3")),
+            markdownAudioSource("shell://Local Sandbox/home/agora/music/a.mp3"),
+        )
+        assertEquals(
+            MarkdownAudioSource.Local(LocalFileTarget(LocalFileRoot.SHARED_STORAGE, "Music/a.wav")),
+            markdownAudioSource("/storage/emulated/0/Music/a.wav"),
+        )
+        assertEquals(
+            MarkdownAudioSource.Conch("Local Sandbox", "/tmp/a.mp3"),
+            markdownAudioSource("shell://Local%20Sandbox/tmp/a.mp3"),
+        )
+        assertEquals(
+            MarkdownAudioSource.Conch("OnePlus 13T", "/data/data/com.termux/files/home/wusong_tuned.mp3"),
+            markdownAudioSource("shell://OnePlus%2013T/data/data/com.termux/files/home/wusong_tuned.mp3"),
+        )
+        assertEquals(
+            MarkdownAudioSource.Remote("https://example.com/demo.m4a"),
+            markdownAudioSource("https://example.com/demo.m4a"),
+        )
+        assertNull(markdownAudioSource("/data/data/com.termux/files/home/wusong_tuned.mp3"))
+        assertNull(markdownAudioSource("/tmp/a.mp3"))
+    }
+
+    @Test
+    fun audioFormattingAndTrackMetadata() {
+        assertEquals("0:00", formatAudioTime(-500L))
+        assertEquals("0:00", formatAudioTime(0L))
+        assertEquals("0:05", formatAudioTime(5_000L))
+        assertEquals("1:05", formatAudioTime(65_000L))
+
+        assertEquals("0.75×", formatPlaybackSpeed(0.75f))
+        assertEquals("1×", formatPlaybackSpeed(1.0f))
+        assertEquals("1.25×", formatPlaybackSpeed(1.25f))
+        assertEquals("1.5×", formatPlaybackSpeed(1.5f))
+        assertEquals("2×", formatPlaybackSpeed(2.0f))
+
+        val explicit = buildMarkdownAudioTrack("/storage/emulated/0/Music/song.mp3", "Custom Title")!!
+        assertEquals("Custom Title", explicit.title)
+        assertEquals("MP3", explicit.extensionBadge)
+        assertEquals(
+            MarkdownAudioSource.Local(LocalFileTarget(LocalFileRoot.SHARED_STORAGE, "Music/song.mp3")),
+            explicit.source,
+        )
+
+        val sharedAlias = buildMarkdownAudioTrack("shell://Local%20Sandbox/mnt/shared/Music/song.mp3")!!
+        assertEquals(explicit.key, sharedAlias.key)
+        assertEquals("song.mp3", sharedAlias.title)
+
+        val rootfs = buildMarkdownAudioTrack("shell://Local%20Sandbox/tmp/my%20song.flac")!!
+        assertEquals("my song.flac", rootfs.title)
+        assertEquals("FLAC", rootfs.extensionBadge)
+        assertEquals(MarkdownAudioSource.Conch("Local Sandbox", "/tmp/my song.flac"), rootfs.source)
+
+        val remote = buildMarkdownAudioTrack("https://example.com/tracks/demo%201.m4a?token=abc")!!
+        assertEquals("demo 1.m4a", remote.title)
+        assertEquals("M4A", remote.extensionBadge)
+        assertEquals(MarkdownAudioSource.Remote("https://example.com/tracks/demo%201.m4a?token=abc"), remote.source)
+
+        assertNull(buildMarkdownAudioTrack("https://example.com/pic.png"))
+    }
+
+    @Test
+    fun unsupportedMarkdownImageLabelPreservesAltAndLink() {
+        assertEquals(
+            "第一版 (/data/data/com.termux/a.mp3)",
+            unsupportedMarkdownImageLabel("第一版", "/data/data/com.termux/a.mp3"),
+        )
+        assertEquals("/data/data/com.termux/a.mp3", unsupportedMarkdownImageLabel("", "/data/data/com.termux/a.mp3"))
+        assertEquals("same", unsupportedMarkdownImageLabel("same", "same"))
     }
 }

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferencesSerializer
 import androidx.datastore.preferences.core.edit
+import com.newoether.agora.speech.SpeechCloudPresets
 import com.newoether.agora.util.SecretCrypto
 import io.mockk.every
 import io.mockk.mockkObject
@@ -174,6 +175,47 @@ class SpeechRecognitionPortableSettingsTest {
         val merged = store.snapshot().configs.associateBy { it.id }
         assertEquals("sk-merge", merged.getValue("cloud").apiKey)
         assertEquals("keep2", merged.getValue("system").apiKey)
+    }
+
+    @Test
+    fun qwenUsesInternationalPresetAndOnlyMigratesItsLegacyDefault() {
+        val international = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
+        assertEquals(international, SpeechCloudPresets.byId("qwen").baseUrl)
+        val legacy = cloud.copy(presetId = "qwen", protocol = SpeechProtocols.DASHSCOPE,
+            baseUrl = " https://dashscope.aliyuncs.com/compatible-mode/v1/ ")
+        assertEquals(international, normalizeSpeechConfig(legacy).baseUrl)
+        val custom = legacy.copy(baseUrl = "https://example.test/dashscope/v1")
+        assertEquals(custom.baseUrl, normalizeSpeechConfig(custom).baseUrl)
+        val nonQwen = legacy.copy(presetId = "custom")
+        assertEquals("https://dashscope.aliyuncs.com/compatible-mode/v1", normalizeSpeechConfig(nonQwen).baseUrl)
+    }
+
+    @Test
+    fun inputDevicePersistsExportsRestoresAndClears() = withStore { store, dataStore ->
+        assertEquals(SpeechInputDevices.AUTO, store.snapshot().inputDevice)
+        store.setInputDevice(SpeechInputDevices.HEADSET)
+        assertEquals(SpeechInputDevices.HEADSET, store.snapshot().inputDevice)
+        store.setInputDevice("unknown-value")
+        assertEquals(SpeechInputDevices.AUTO, store.snapshot().inputDevice)
+
+        store.setInputDevice(SpeechInputDevices.BUILTIN)
+        val exported = SpeechRecognitionPortableSettings.export(store)
+        assertEquals(
+            JsonPrimitive(SpeechInputDevices.BUILTIN),
+            exported[SpeechRecognitionPortableSettings.INPUT_DEVICE_KEY],
+        )
+
+        val previous = store.snapshot()
+        dataStore.edit { SpeechRecognitionPortableSettings.clear(it) }
+        assertEquals(SpeechInputDevices.AUTO, store.snapshot().inputDevice)
+
+        val imported = JsonObject(
+            mapOf(
+                SpeechRecognitionPortableSettings.INPUT_DEVICE_KEY to JsonPrimitive(SpeechInputDevices.HEADSET),
+            ),
+        )
+        SpeechRecognitionPortableSettings.restore(imported, store, previous, replace = false)
+        assertEquals(SpeechInputDevices.HEADSET, store.snapshot().inputDevice)
     }
 
     private fun portable(config: SpeechRecognitionConfig) = JsonObject(

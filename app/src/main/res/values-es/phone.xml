@@ -31,6 +31,13 @@
     <string name="phone_find_app">Buscar una aplicación</string>
     <string name="phone_done">Listo</string>
     <string name="phone_stop">Detener</string>
+    <string name="phone_background_operate">Operar</string>
+    <string name="phone_background_preview">Vista previa</string>
+    <string name="phone_background_minimize">Minimizar</string>
+    <string name="phone_background_fullscreen">Pantalla completa</string>
+    <string name="phone_background_exit_fullscreen">Salir de pantalla completa</string>
+    <string name="phone_background_close">Cerrar</string>
+    <string name="phone_background_show">Mostrar vista previa</string>
     <string name="phone_thinking">Pensando</string>
     <string name="phone_waiting">Esperando tu respuesta</string>
     <string name="phone_answer">Tu respuesta</string>
@@ -77,6 +84,9 @@
     <string name="phone_background_size">Tamaño de pantalla</string>
     <string name="phone_background_size_description">Se aplica en la próxima toma de control. El tamaño en dp (px × 160 ÷ dpi) define cuánto cabe; desde unos 600 dp en el lado corto, las apps usan diseños de tableta.</string>
     <string name="phone_background_native">Nativo</string>
+    <string name="phone_background_phone_hd">720 × 1600</string>
+    <string name="phone_background_phone_fhd">1080 × 2400</string>
+    <string name="phone_background_phone_qhd">1440 × 3200</string>
     <string name="phone_background_tablet">Tableta</string>
     <string name="phone_background_dpi">Densidad (dpi)</string>
     <string name="phone_background_custom">Personalizado</string>
@@ -85,6 +95,7 @@
     <string name="phone_background_short_side">Lado corto (px)</string>
     <string name="phone_background_long_side">Lado largo (px)</string>
     <string name="phone_background_size_range">Lado corto de al menos %1$d dp, cada lado de %2$d px como máximo y densidad de %3$d a %4$d dpi.</string>
+    <string name="phone_background_custom_layout">Las apps se distribuyen para una pantalla de %1$d × %2$d dp (px × 160 ÷ dpi). Desde unos 600 dp en el lado corto, usan diseños de tableta.</string>
     <string name="phone_background_landscape">Horizontal</string>
     <string name="phone_background_landscape_description">Orientación de la pantalla en segundo plano. Se aplica en la próxima toma de control.</string>
     <string name="phone_background_portrait">Vertical</string>
@@ -95,4 +106,5 @@
     <string name="phone_claim_request">«%1$s» solicita el control de este teléfono.</string>
     <string name="phone_claim_request_untitled">Una conversación solicita el control de este teléfono.</string>
     <string name="phone_claim_always">Permitir durante esta sesión de la app</string>
+    <string name="phone_claim_denied">Control rechazado por el usuario</string>
 </resources>

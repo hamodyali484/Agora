@@ -280,8 +280,10 @@
     <string name="options">الخيارات</string>
     <string name="video_thumbnail">صورة مصغّرة للفيديو</string>
     <string name="play">تشغيل</string>
+    <string name="pause">إيقاف مؤقت</string>
     <string name="video_preview">معاينة الفيديو</string>
     <string name="video_playback_failed">تعذّر تشغيل هذا الفيديو. قد يكون الملف مفقودًا أو تالفًا.</string>
+    <string name="audio_playback_failed">تعذّر تشغيل هذا الصوت. قد يكون الملف مفقودًا أو تالفًا.</string>
     <string name="total_tokens">الإجمالي: %1$d رمز</string>
     <string name="welcome_to_agora">مرحبًا بك في Agora.</string>
     <string name="database_incompatible">قاعدة البيانات غير متوافقة</string>
@@ -905,6 +907,10 @@
     <string name="tool_agent_results_empty">لم تُرجع أي نتائج من الوكلاء الفرعيين</string>
     <string name="markdown_link_file_missing">لم يتم العثور على الملف</string>
     <string name="markdown_link_file_unavailable">لا يمكن فتح هذا الملف</string>
+    <string name="markdown_link_file_downloading">جارٍ تنزيل الملف…</string>
+    <string name="markdown_audio_downloading">جارٍ التنزيل %1$d%%…</string>
+    <string name="markdown_link_file_downloaded">تم التنزيل</string>
+    <string name="markdown_link_file_too_large">حجم الملف أكبر من 512 ميغابايت</string>
     <string name="markdown_link_shared_storage_required">امنح إذن الوصول إلى جميع الملفات لفتح روابط وحدة التخزين المشتركة</string>
     <string name="markdown_link_no_handler">لا يوجد تطبيق يمكنه فتح هذا الرابط</string>
     <string name="storage_title">التخزين</string>
@@ -937,15 +943,36 @@
     <string name="usage_activity">النشاط</string>
     <string name="usage_metric_tokens">الرموز</string>
     <string name="usage_metric_requests">الطلبات</string>
-    <string name="usage_day_tokens">%1$s · %2$s رمز</string>
-    <string name="usage_day_requests">%1$s · %2$s طلب</string>
+    <plurals name="usage_day_tokens">
+        <item quantity="zero">%1$s · %2$s رمز</item>
+        <item quantity="one">%1$s · %2$s رمز</item>
+        <item quantity="two">%1$s · %2$s رمزان</item>
+        <item quantity="few">%1$s · %2$s رموز</item>
+        <item quantity="many">%1$s · %2$s رمزًا</item>
+        <item quantity="other">%1$s · %2$s رمز</item>
+    </plurals>
+    <plurals name="usage_day_requests">
+        <item quantity="zero">%1$s · %2$s طلب</item>
+        <item quantity="one">%1$s · %2$s طلب</item>
+        <item quantity="two">%1$s · %2$s طلبان</item>
+        <item quantity="few">%1$s · %2$s طلبات</item>
+        <item quantity="many">%1$s · %2$s طلبًا</item>
+        <item quantity="other">%1$s · %2$s طلب</item>
+    </plurals>
     <string name="usage_less">أقل</string>
     <string name="usage_more">أكثر</string>
     <string name="usage_overview">نظرة عامة</string>
     <string name="usage_total_tokens">إجمالي الرموز</string>
     <string name="usage_total_requests">الطلبات</string>
     <string name="usage_streak">السلسلة الحالية</string>
-    <string name="usage_streak_days">%1$d يوم</string>
+    <plurals name="usage_streak_days">
+        <item quantity="zero">%1$d يوم</item>
+        <item quantity="one">%1$d يوم</item>
+        <item quantity="two">%1$d يومان</item>
+        <item quantity="few">%1$d أيام</item>
+        <item quantity="many">%1$d يومًا</item>
+        <item quantity="other">%1$d يوم</item>
+    </plurals>
     <string name="usage_longest_streak">أطول سلسلة</string>
     <string name="usage_tokens">إحصاءات الرموز</string>
     <string name="usage_period_week">7 أيام</string>
@@ -960,4 +987,11 @@
             <string name="usage_chart_weekly">الرموز أسبوعيًا</string>
             <string name="usage_by_model">الرموز حسب النموذج</string>
         <string name="usage_other">أخرى</string>
+    <string name="session_tools_header">%1$d / %2$d (الرموز: %3$d)</string>
+    <string name="session_tools_group_meta">الأدوات: %1$d (الرموز: %2$d)</string>
+    <string name="session_tools_tokens">الرموز: %1$d</string>
+    <string name="session_tools_off_switch">متوقف لهذه الجلسة</string>
+    <string name="session_tools_off_empty">لا توجد أدوات متاحة</string>
+    <string name="session_tools_off_low_context">لا يُرسَل في وضع السياق المنخفض</string>
+    <string name="session_tools_failed">تعذّرت قراءة قائمة الأدوات</string>
 </resources>

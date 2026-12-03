@@ -33,6 +33,9 @@ import com.newoether.agora.phone.PhoneUseSettings
 
 internal val PhoneBackgroundSizeChoices = listOf(
     "native" to R.string.phone_background_native,
+    "phone_hd" to R.string.phone_background_phone_hd,
+    "phone_fhd" to R.string.phone_background_phone_fhd,
+    "phone_qhd" to R.string.phone_background_phone_qhd,
     "tablet" to R.string.phone_background_tablet,
     "custom" to R.string.phone_background_custom,
 )
@@ -64,7 +67,8 @@ internal fun PhoneBackgroundSizeItem(
         titleRes = R.string.phone_background_size,
         descRes = R.string.phone_background_size_description,
         icon = Icons.Rounded.AspectRatio,
-        selected = config.backgroundSize.takeIf { it in PhoneBackgroundGeometry.SIZES } ?: "native",
+        selected = config.backgroundSize.takeIf { it in PhoneBackgroundGeometry.SIZES }
+            ?: PhoneBackgroundGeometry.DEFAULT_SIZE,
         choices = PhoneBackgroundSizeChoices,
         supporting = specText(spec),
     ) { size ->
@@ -128,18 +132,14 @@ private fun PhoneBackgroundCustomDialog(
                     NumberField(long, R.string.phone_background_long_side, Modifier.weight(1f)) { long = it }
                 }
                 NumberField(density, R.string.phone_background_dpi, Modifier.fillMaxWidth()) { density = it }
+                // The fields show px and dpi; this says what they add up to for apps.
                 Text(
-                    preview?.let { specText(it) } ?: stringResource(
+                    preview?.let { stringResource(R.string.phone_background_custom_layout, it.widthDp, it.heightDp) } ?: stringResource(
                         R.string.phone_background_size_range, PhoneBackgroundGeometry.MIN_SHORT_DP, max,
                         PhoneBackgroundGeometry.MIN_DPI, PhoneBackgroundGeometry.MAX_DPI,
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (valid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                )
-                Text(
-                    stringResource(R.string.phone_background_size_description),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },

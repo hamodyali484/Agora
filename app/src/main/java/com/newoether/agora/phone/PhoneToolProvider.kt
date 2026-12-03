@@ -5,6 +5,7 @@ import com.newoether.agora.model.RunEffectIdentity
 import com.newoether.agora.model.ToolImageAttachment
 import com.newoether.agora.tool.ToolExecutionResult
 import com.newoether.agora.tool.ToolProvider
+import com.newoether.agora.viewmodel.ConfirmationOutcome
 import com.newoether.agora.viewmodel.GenerationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -29,8 +30,9 @@ internal class PhoneToolProvider(
     private val status: suspend (String?) -> Unit,
     private val operating: suspend (suspend () -> ToolExecutionResult) -> ToolExecutionResult = { it() },
     private val releaseControl: suspend (Long) -> Boolean = { true },
-    /** Asks the user to approve a new claim; returns false when denied. */
-    private val approve: suspend (RunEffectIdentity, String) -> Boolean = { _, _ -> true },
+    /** Asks the user to approve a new claim; a refusal and an unanswered card stay distinct. */
+    private val approve: suspend (RunEffectIdentity, String) -> ConfirmationOutcome =
+        { _, _ -> ConfirmationOutcome.ALLOWED },
 ) : ToolProvider {
     private var executionMode = "accessibility"
     private val executing = AtomicBoolean(false)
@@ -81,7 +83,11 @@ internal class PhoneToolProvider(
                     if (!accepts(identity)) throw PhoneFailure("stale_identity")
                     // A reclaim by the current holder needs no new approval.
                     if (permit == null && config.confirmClaim) {
-                        if (!approve(identity, conversationTitle)) throw PhoneFailure("claim_denied")
+                        when (approve(identity, conversationTitle)) {
+                            ConfirmationOutcome.ALLOWED -> Unit
+                            ConfirmationOutcome.DENIED -> throw PhoneFailure("claim_denied")
+                            ConfirmationOutcome.TIMED_OUT -> throw PhoneFailure("claim_timeout")
+                        }
                         if (!accepts(identity)) throw PhoneFailure("stale_identity")
                         lease.claimRefusal(identity)?.let { return@run refused(it) }
                         if (locked()) throw PhoneFailure("screen_locked")
@@ -128,9 +134,23 @@ internal class PhoneToolProvider(
                                 checkApp(backend, authorized, withinOperation = name in ACTIONS)
                                 treePackage = backend.foreground()
                                 tree = Triple(authorized.epoch, dimensions, nodes)
+                                // Bounds use the latest screenshot's coordinates, the same space x/y input uses.
+                                val space = screen?.takeIf { it.first == authorized.epoch }?.second?.takeIf {
+                                    Triple(it.physicalWidth, it.physicalHeight, it.rotation) == dimensions
+                                }
+                                fun box(node: PhoneNode): List<Int> {
+                                    val b = node.bounds
+                                    if (space == null) return listOf(b.left, b.top, b.right, b.bottom)
+                                    val (left, top) = space.screenshot(b.left, b.top)
+                                    val (right, bottom) = space.screenshot(b.right, b.bottom)
+                                    return listOf(left, top, right, bottom)
+                                }
+                                put("coordinates", if (space == null) "display" else "screenshot")
+                                put("width", space?.screenshotWidth ?: dimensions.first)
+                                put("height", space?.screenshotHeight ?: dimensions.second)
                                 put("nodes", JsonArray(nodes.map { node -> buildJsonObject {
                                     put("index", node.index); put("text", node.text); put("role", node.role)
-                                    put("bounds", JsonArray(listOf(node.bounds.left, node.bounds.top, node.bounds.right, node.bounds.bottom).map(::JsonPrimitive)))
+                                    put("bounds", JsonArray(box(node).map(::JsonPrimitive)))
                                     put("enabled", node.enabled); put("selected", node.selected)
                                     put("editable", node.editable); put("password", node.password)
                                 } }))
@@ -162,7 +182,7 @@ internal class PhoneToolProvider(
                         }
                     }
                     fence(authorized)
-                    val wantsScreenshot = name == "phone_screenshot" || (name in ACTIONS && args["screenshot"]?.jsonPrimitive?.booleanOrNull != false)
+                    val wantsScreenshot = name == "phone_screenshot" || (name in ACTIONS && args["screenshot"]?.jsonPrimitive?.booleanOrNull == true)
                     val result = if (wantsScreenshot) {
                         if (name in ACTIONS) delay(180)
                         checkApp(backend, authorized, withinOperation = name in ACTIONS)

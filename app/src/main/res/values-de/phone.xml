@@ -31,6 +31,13 @@
     <string name="phone_find_app">App suchen</string>
     <string name="phone_done">Fertig</string>
     <string name="phone_stop">Stopp</string>
+    <string name="phone_background_operate">Bedienen</string>
+    <string name="phone_background_preview">Vorschau</string>
+    <string name="phone_background_minimize">Minimieren</string>
+    <string name="phone_background_fullscreen">Vollbild</string>
+    <string name="phone_background_exit_fullscreen">Vollbild beenden</string>
+    <string name="phone_background_close">Schließen</string>
+    <string name="phone_background_show">Vorschau anzeigen</string>
     <string name="phone_thinking">Denkt nach</string>
     <string name="phone_waiting">Wartet auf dich</string>
     <string name="phone_answer">Deine Antwort</string>
@@ -77,6 +84,9 @@
     <string name="phone_background_size">Bildschirmgröße</string>
     <string name="phone_background_size_description">Gilt ab der nächsten Übernahme. Die Größe in dp (px × 160 ÷ dpi) bestimmt, wie viel Platz ist; ab etwa 600 dp an der kurzen Seite nutzen Apps Tablet-Layouts.</string>
     <string name="phone_background_native">Nativ</string>
+    <string name="phone_background_phone_hd">720 × 1600</string>
+    <string name="phone_background_phone_fhd">1080 × 2400</string>
+    <string name="phone_background_phone_qhd">1440 × 3200</string>
     <string name="phone_background_tablet">Tablet</string>
     <string name="phone_background_dpi">Dichte (dpi)</string>
     <string name="phone_background_custom">Benutzerdefiniert</string>
@@ -85,6 +95,7 @@
     <string name="phone_background_short_side">Kurze Seite (px)</string>
     <string name="phone_background_long_side">Lange Seite (px)</string>
     <string name="phone_background_size_range">Kurze Seite mindestens %1$d dp, jede Seite höchstens %2$d px, Dichte %3$d bis %4$d dpi.</string>
+    <string name="phone_background_custom_layout">Apps ordnen ihre Inhalte für einen Bildschirm von %1$d × %2$d dp an (px × 160 ÷ dpi). Ab etwa 600 dp an der kurzen Seite nutzen sie Tablet-Layouts.</string>
     <string name="phone_background_landscape">Querformat</string>
     <string name="phone_background_landscape_description">Ausrichtung des Hintergrundbildschirms. Gilt ab der nächsten Übernahme.</string>
     <string name="phone_background_portrait">Hochformat</string>
@@ -95,4 +106,5 @@
     <string name="phone_claim_request">„%1$s“ fordert die Steuerung dieses Geräts an.</string>
     <string name="phone_claim_request_untitled">Eine Unterhaltung fordert die Steuerung dieses Geräts an.</string>
     <string name="phone_claim_always">Für diese App-Sitzung erlauben</string>
+    <string name="phone_claim_denied">Steuerung vom Nutzer abgelehnt</string>
 </resources>

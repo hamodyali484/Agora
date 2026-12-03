@@ -31,8 +31,8 @@ internal fun parseShellMediaLink(link: String): ShellMediaLink? {
     val rest = raw.substring(SHELL_MEDIA_SCHEME.length)
     val slash = rest.indexOf('/')
     if (slash <= 0) return null
-    val server = percentDecode(rest.substring(0, slash))?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    val tail = percentDecode(rest.substring(slash + 1)) ?: return null
+    val server = percentDecodePath(rest.substring(0, slash))?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val tail = percentDecodePath(rest.substring(slash + 1)) ?: return null
     if (tail.isBlank() || '\u0000' in tail) return null
     val drive = tail.length >= 2 && tail[0].isLetter() && tail[1] == ':'
     val path = if (drive || tail.startsWith('/')) tail else "/$tail"
@@ -41,32 +41,81 @@ internal fun parseShellMediaLink(link: String): ShellMediaLink? {
 
 /** The same supported destination set determines native and browser occurrence ordinals. */
 internal fun markdownImageSnapshotKey(link: String): String? {
-    if (markdownVideoLink(link) != null) return null
-    parseShellMediaLink(link)?.let { return it.key }
+    if (markdownVideoLink(link) != null || markdownAudioLink(link) != null || markdownHtmlLink(link) != null) return null
     val raw = link.trim().removeSurrounding("<", ">")
-    return raw.takeIf { HTTP_MARKDOWN_IMAGE.matches(it) }
+    if (HTTP_MARKDOWN_IMAGE.matches(raw)) return raw
+    return when (val destination = resolveMarkdownDestination(raw)) {
+        is MarkdownDestination.File -> destination.identity()
+        is MarkdownDestination.Device -> destination.identity()
+        else -> null
+    }
+}
+
+/**
+ * Whether an embedded Markdown image is fetched over the network and should report download
+ * progress (and tap-to-retry on failure). Phone-local files and Local Sandbox rootfs files load
+ * directly from disk without network progress UI.
+ */
+internal fun markdownImageRequiresDownload(link: String): Boolean {
+    if (markdownVideoLink(link) != null || markdownAudioLink(link) != null || markdownHtmlLink(link) != null) {
+        return false
+    }
+    val raw = link.trim().removeSurrounding("<", ">")
+    if (HTTP_MARKDOWN_IMAGE.matches(raw)) return true
+    return when (val destination = resolveMarkdownDestination(raw)) {
+        is MarkdownDestination.Web -> true
+        is MarkdownDestination.Device -> !destination.link.server.equals(LOCAL_SANDBOX_SERVER, ignoreCase = true)
+        is MarkdownDestination.File, null -> false
+    }
 }
 
 private val VIDEO_EXTENSIONS = setOf("mp4", "m4v", "webm", "mov", "mkv", "avi", "3gp", "ogv")
+private val AUDIO_EXTENSIONS = setOf("mp3", "wav", "ogg", "oga", "opus", "m4a", "aac", "flac", "amr")
+private val HTML_EXTENSIONS = setOf("html", "htm")
 
 /**
  * A shell, HTTP(S) or local storage Markdown destination whose file name declares a video
  * container. Video destinations render as a player card and never join the image snapshot store.
  */
-internal fun markdownVideoLink(link: String): String? {
+internal fun markdownVideoLink(link: String): String? = markdownMediaLinkWithExtensions(link, VIDEO_EXTENSIONS)
+
+/**
+ * A shell, HTTP(S) or local storage Markdown destination whose file name declares an audio
+ * container. Audio destinations render as an inline audio card and never join the image snapshot store.
+ */
+internal fun markdownAudioLink(link: String): String? = markdownMediaLinkWithExtensions(link, AUDIO_EXTENSIONS)
+
+/**
+ * A local storage or `shell://` Markdown destination whose file name declares an HTML document.
+ * Remote HTTP(S) URLs stay ordinary links and are never embedded as HTML previews.
+ */
+internal fun markdownHtmlLink(link: String): String? {
     val raw = link.trim().removeSurrounding("<", ">")
     if (raw.isEmpty()) return null
     val extension = raw.substringBefore('?').substringBefore('#').substringAfterLast('.', "").lowercase()
-    if (extension !in VIDEO_EXTENSIONS) return null
+    if (extension !in HTML_EXTENSIONS) return null
+    val supported = parseShellMediaLink(raw) != null ||
+        resolveMarkdownDestination(raw) is MarkdownDestination.File
+    return raw.takeIf { supported }
+}
+
+private fun markdownMediaLinkWithExtensions(link: String, extensions: Set<String>): String? {
+    val raw = link.trim().removeSurrounding("<", ">")
+    if (raw.isEmpty()) return null
+    val extension = raw.substringBefore('?').substringBefore('#').substringAfterLast('.', "").lowercase()
+    if (extension !in extensions) return null
     val supported = parseShellMediaLink(raw) != null || HTTP_MARKDOWN_IMAGE.matches(raw) ||
-        classifyMarkdownLink(raw) is MarkdownLinkTarget.Local
+        resolveMarkdownDestination(raw) is MarkdownDestination.File
     return raw.takeIf { supported }
 }
 
 private val HTTP_MARKDOWN_IMAGE = Regex("""https?://[^\s/?#]+(?:[/?#][^\s]*)?""", RegexOption.IGNORE_CASE)
 
-/** Strict RFC 3986 percent decoding; `+` stays literal because these are paths, not forms. */
-private fun percentDecode(value: String): String? {
+/**
+ * Strict RFC 3986 percent decoding for a path written by hand; `+` stays literal because these are
+ * paths, not forms. Returns null when an escape is malformed, so callers can keep the raw spelling.
+ */
+internal fun percentDecodePath(value: String): String? {
     if ('%' !in value) return value
     val bytes = ByteArrayOutputStream(value.length)
     var index = 0

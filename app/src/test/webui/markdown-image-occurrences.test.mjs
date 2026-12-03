@@ -9,7 +9,7 @@ const source = fs.readFileSync(new URL("../../main/assets/webui/markdown.js", im
 const context = vm.createContext({ Marked, Renderer, html: () => "", t: { copy: "Copy" },
   ICON_CONTENT_COPY: "", htmlPreviewFence: () => null, NodeFilter: { SHOW_TEXT: 4 },
   // markdown-links.js: no video rewrite, plain escaped text and no media links in these cases.
-  embedVideos: () => null, linkedMediaType: () => null, openLinkedMedia: () => {},
+  embedVideos: () => null, linkedMediaType: () => null, localMediaPath: () => null, openLinkedMedia: () => {},
   linkBarePaths: text => text.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]),
   document: {
     createElement: () => ({ innerHTML: "", content: {} }),
@@ -55,4 +55,22 @@ test("reference images and nested images count without ordinary links or code", 
     "- ![nested](shell://Quantum/F:/a.png)\n\n![ref][r]\n\n[r]: shell://Quantum/F:/b.png";
   const markup = context.renderHtml(source, []);
   assert.deepEqual([...markup.matchAll(/data-image-ordinal="(\d+)"/g)].map(match => match[1]), ["0", "1"]);
+});
+
+test("audio destinations do not consume image snapshot ordinals", () => {
+  const source = "![song](shell://OnePlus%2013T/data/data/com.termux/files/home/a.mp3)\n\n" +
+    "![clip](https://example.test/clip.flac)\n\n![pic](shell://Quantum/F:/a.png)";
+  const markup = context.renderHtml(source, []);
+  assert.deepEqual([...markup.matchAll(/data-image-ordinal="(\d+)"/g)].map(match => match[1]), ["0"]);
+  assert.deepEqual([...markup.matchAll(/data-shell-image="([^"]+)"/g)].map(match => match[1]),
+    ["shell://Quantum/F:/a.png"]);
+});
+
+test("local and shell html destinations do not consume image snapshot ordinals", () => {
+  const source = "![chart](shell://Local%20Sandbox/home/agora/chart.html)\n\n" +
+    "![page](/storage/emulated/0/Download/page.htm)\n\n![pic](shell://Quantum/F:/a.png)";
+  const markup = context.renderHtml(source, []);
+  assert.deepEqual([...markup.matchAll(/data-image-ordinal="(\d+)"/g)].map(match => match[1]), ["0"]);
+  assert.deepEqual([...markup.matchAll(/data-shell-image="([^"]+)"/g)].map(match => match[1]),
+    ["shell://Quantum/F:/a.png"]);
 });

@@ -303,17 +303,17 @@
     <string name="result_label">結果：</string>
 
     <!-- Cost & Tokens -->
-    <string name="cost_tokens">消耗 %1$d Tokens</string>
+    <string name="cost_tokens">消耗 %1$d tokens</string>
     <string name="token_usage_with_label">Token 用量：%1$d</string>
     <string name="input_tokens_with_label">輸入：%1$s</string>
     <string name="output_tokens_with_label">輸出：%1$s</string>
-    <string name="token_count">%1$d Tokens</string>
-    <string name="token_count_with_cached">%1$d Tokens（%2$d 已快取）</string>
+    <string name="token_count">%1$d tokens</string>
+    <string name="token_count_with_cached">%1$d tokens（%2$d 已快取）</string>
     <string name="detailed_token_usage">詳細 Token 用量</string>
     <string name="detailed_token_usage_desc">在已完成的回覆中顯示輸入和輸出 Token 數量</string>
     <string name="token_usage_detail">輸入 %1$s · 輸出 %2$s</string>
     <string name="token_usage_detail_cached">輸入 %1$s（%2$s 已快取）· 輸出 %3$s</string>
-    <string name="total_tokens">總計：%1$d Tokens</string>
+    <string name="total_tokens">總計：%1$d tokens</string>
 
     <!-- General Actions -->
     <string name="action">操作</string>
@@ -343,8 +343,10 @@
     <string name="options">選項</string>
     <string name="video_thumbnail">影片縮圖</string>
     <string name="play">播放</string>
+    <string name="pause">暫停</string>
     <string name="video_preview">影片預覽</string>
     <string name="video_playback_failed">無法播放此影片。檔案可能已遺失或損毀。</string>
+    <string name="audio_playback_failed">無法播放此音訊。檔案可能已遺失或損毀。</string>
 
     <!-- Local Chat Provider -->
     <string name="local_chat_models">本機聊天模型</string>
@@ -908,6 +910,10 @@
     <string name="tool_agent_results_empty">未傳回子代理結果</string>
     <string name="markdown_link_file_missing">找不到檔案</string>
     <string name="markdown_link_file_unavailable">無法開啟此檔案</string>
+    <string name="markdown_link_file_downloading">正在下載檔案…</string>
+    <string name="markdown_audio_downloading">正在下載 %1$d%%…</string>
+    <string name="markdown_link_file_downloaded">已下載</string>
+    <string name="markdown_link_file_too_large">檔案超過 512 MB</string>
     <string name="markdown_link_shared_storage_required">授予所有檔案存取權限以開啟共用儲存空間連結</string>
     <string name="markdown_link_no_handler">沒有可開啟此連結的應用程式</string>
     <string name="storage_title">儲存空間</string>
@@ -940,15 +946,21 @@
     <string name="usage_activity">活躍度</string>
     <string name="usage_metric_tokens">Token</string>
     <string name="usage_metric_requests">請求</string>
-    <string name="usage_day_tokens">%1$s · %2$s token</string>
-    <string name="usage_day_requests">%1$s · %2$s 次請求</string>
+    <plurals name="usage_day_tokens">
+        <item quantity="other">%1$s · %2$s tokens</item>
+    </plurals>
+    <plurals name="usage_day_requests">
+        <item quantity="other">%1$s · %2$s 次請求</item>
+    </plurals>
     <string name="usage_less">少</string>
     <string name="usage_more">多</string>
     <string name="usage_overview">概覽</string>
-    <string name="usage_total_tokens">總 token</string>
+    <string name="usage_total_tokens">總 Token</string>
     <string name="usage_total_requests">請求數</string>
     <string name="usage_streak">目前連續</string>
-    <string name="usage_streak_days">%1$d 天</string>
+    <plurals name="usage_streak_days">
+        <item quantity="other">%1$d 天</item>
+    </plurals>
     <string name="usage_longest_streak">最長連續</string>
     <string name="usage_tokens">Token 統計</string>
     <string name="usage_period_week">7 天</string>
@@ -959,8 +971,15 @@
     <string name="usage_output">輸出</string>
     <string name="usage_cached">快取輸入</string>
     <string name="usage_cache_hit">快取命中率</string>
-            <string name="usage_chart_daily">每日 token</string>
-            <string name="usage_chart_weekly">每週 token</string>
+            <string name="usage_chart_daily">每日 Token</string>
+            <string name="usage_chart_weekly">每週 Token</string>
             <string name="usage_by_model">各模型 Token</string>
         <string name="usage_other">其他</string>
+    <string name="session_tools_header">%1$d / %2$d（%3$d tokens）</string>
+    <string name="session_tools_group_meta">%1$d 個工具（%2$d tokens）</string>
+    <string name="session_tools_tokens">%1$d tokens</string>
+    <string name="session_tools_off_switch">本會話未開啟</string>
+    <string name="session_tools_off_empty">沒有可用工具</string>
+    <string name="session_tools_off_low_context">低上下文模式不傳送</string>
+    <string name="session_tools_failed">無法讀取工具清單</string>
 </resources>

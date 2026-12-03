@@ -31,6 +31,13 @@
     <string name="phone_find_app">Buscar app</string>
     <string name="phone_done">Concluído</string>
     <string name="phone_stop">Parar</string>
+    <string name="phone_background_operate">Operar</string>
+    <string name="phone_background_preview">Visualizar</string>
+    <string name="phone_background_minimize">Minimizar</string>
+    <string name="phone_background_fullscreen">Tela inteira</string>
+    <string name="phone_background_exit_fullscreen">Sair da tela inteira</string>
+    <string name="phone_background_close">Fechar</string>
+    <string name="phone_background_show">Mostrar prévia</string>
     <string name="phone_thinking">Pensando</string>
     <string name="phone_waiting">Aguardando sua resposta</string>
     <string name="phone_answer">Sua resposta</string>
@@ -77,6 +84,9 @@
     <string name="phone_background_size">Tamanho da tela</string>
     <string name="phone_background_size_description">Vale a partir do próximo pedido de controle. O tamanho em dp (px × 160 ÷ dpi) define quanto cabe; a partir de uns 600 dp no lado menor, os apps usam layouts de tablet.</string>
     <string name="phone_background_native">Nativo</string>
+    <string name="phone_background_phone_hd">720 × 1600</string>
+    <string name="phone_background_phone_fhd">1080 × 2400</string>
+    <string name="phone_background_phone_qhd">1440 × 3200</string>
     <string name="phone_background_tablet">Tablet</string>
     <string name="phone_background_dpi">Densidade (dpi)</string>
     <string name="phone_background_custom">Personalizado</string>
@@ -85,6 +95,7 @@
     <string name="phone_background_short_side">Lado menor (px)</string>
     <string name="phone_background_long_side">Lado maior (px)</string>
     <string name="phone_background_size_range">Lado menor com pelo menos %1$d dp, cada lado com no máximo %2$d px e densidade de %3$d a %4$d dpi.</string>
+    <string name="phone_background_custom_layout">Os apps montam o layout para uma tela de %1$d × %2$d dp (px × 160 ÷ dpi). A partir de uns 600 dp no lado menor, usam layouts de tablet.</string>
     <string name="phone_background_landscape">Paisagem</string>
     <string name="phone_background_landscape_description">Orientação da tela em segundo plano. Vale a partir do próximo pedido de controle.</string>
     <string name="phone_background_portrait">Retrato</string>
@@ -95,4 +106,5 @@
     <string name="phone_claim_request">“%1$s” pede o controle deste celular.</string>
     <string name="phone_claim_request_untitled">Uma conversa pede o controle deste celular.</string>
     <string name="phone_claim_always">Permitir durante esta sessão do app</string>
+    <string name="phone_claim_denied">Controle recusado pelo usuário</string>
 </resources>

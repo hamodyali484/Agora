@@ -65,6 +65,16 @@ internal class MessageGenerationController(
     private val onUserMessagePersisted: (messageId: String, text: String) -> Unit = { _, _ -> },
     private val pauseConversationTasks: suspend (String) -> Unit = {},
 ) {
+    internal suspend fun captureSessionToolCatalog(
+        conversationId: String?,
+        modelId: String,
+        systemPromptIdOverride: String?,
+        conversationSettingsOverride: ConversationSettings?,
+    ): SessionToolCatalog? = captureSessionToolCatalog(
+        requestBuilder, generationManagerProvider(), settings, conversationId, modelId,
+        systemPromptIdOverride, conversationSettingsOverride,
+    )
+
     private val titleGenerator = ConversationTitleGenerator(convRepo, settings, providerRegistry)
     private val contextCompactor = ContextCompactor(
         conversations = convRepo,
@@ -133,7 +143,7 @@ internal class MessageGenerationController(
         acceptanceNotifier = acceptanceNotifier,
         toUiMessage = { it.toUiChatMessage(appContext) },
         onUserMessagePersisted = onUserMessagePersisted,
-        onGenerateTitle = ::generateTitle,
+        onGenerateTitle = { conversationId, origin -> generateTitle(conversationId, origin) },
     )
     private val queuedGuidanceDrainExecutor = QueuedGuidanceDrainExecutor(
         conversations = convRepo,
@@ -766,12 +776,16 @@ internal class MessageGenerationController(
         }
     }
 
-    /** Title notices go to [origin], or runtime-wide when the request has none. */
-    fun generateTitle(conversationId: String, origin: ChatClient?) {
+    /**
+     * Title notices go to [origin], or runtime-wide when the request has none. [includeReply] is set
+     * by a manual regenerate, which can afford to read the first answer; the automatic title after a
+     * new-chat send stays on the prompt alone so a long agent run still gets a title immediately.
+     */
+    fun generateTitle(conversationId: String, origin: ChatClient?, includeReply: Boolean = false) {
         val runtimeSnapshot = registry.get(conversationId)?.generationSnapshot?.value
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             titleGenerator.generateWithNotifications(
-                conversationId, settings, appContext, runtimeSnapshot,
+                conversationId, settings, appContext, runtimeSnapshot, includeReply,
             ) { message -> origin?.showSnackbar(message) ?: onSnackbar(message) }
         }
     }

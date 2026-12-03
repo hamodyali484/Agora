@@ -283,8 +283,10 @@
     <string name="options">Tùy chọn</string>
     <string name="video_thumbnail">Ảnh thu nhỏ video</string>
     <string name="play">Phát</string>
+    <string name="pause">Tạm dừng</string>
     <string name="video_preview">Xem trước video</string>
     <string name="video_playback_failed">Không thể phát video này. Tệp có thể bị thiếu hoặc hỏng.</string>
+    <string name="audio_playback_failed">Không thể phát âm thanh này. Tệp có thể bị thiếu hoặc hỏng.</string>
     <string name="total_tokens">Tổng cộng: %1$d token</string>
     <string name="welcome_to_agora">Chào mừng đến với Agora.</string>
     <string name="database_incompatible">Cơ sở dữ liệu không tương thích</string>
@@ -911,6 +913,10 @@
     <string name="tool_agent_results_empty">Không có kết quả nào từ tác nhân phụ được trả về</string>
     <string name="markdown_link_file_missing">Không tìm thấy tệp</string>
     <string name="markdown_link_file_unavailable">Không thể mở tệp này</string>
+    <string name="markdown_link_file_downloading">Đang tải tệp…</string>
+    <string name="markdown_audio_downloading">Đang tải %1$d%%…</string>
+    <string name="markdown_link_file_downloaded">Đã tải xuống</string>
+    <string name="markdown_link_file_too_large">Tệp lớn hơn 512 MB</string>
     <string name="markdown_link_shared_storage_required">Cấp quyền truy cập tất cả tệp để mở liên kết bộ nhớ chia sẻ</string>
     <string name="markdown_link_no_handler">Không có ứng dụng nào có thể mở liên kết này</string>
     <string name="storage_title">Bộ nhớ</string>
@@ -943,15 +949,21 @@
     <string name="usage_activity">Hoạt động</string>
     <string name="usage_metric_tokens">Token</string>
     <string name="usage_metric_requests">Yêu cầu</string>
-    <string name="usage_day_tokens">%1$s · %2$s token</string>
-    <string name="usage_day_requests">%1$s · %2$s yêu cầu</string>
+    <plurals name="usage_day_tokens">
+        <item quantity="other">%1$s · %2$s token</item>
+    </plurals>
+    <plurals name="usage_day_requests">
+        <item quantity="other">%1$s · %2$s yêu cầu</item>
+    </plurals>
     <string name="usage_less">Ít</string>
     <string name="usage_more">Nhiều</string>
     <string name="usage_overview">Tổng quan</string>
     <string name="usage_total_tokens">Tổng token</string>
     <string name="usage_total_requests">Yêu cầu</string>
     <string name="usage_streak">Chuỗi hiện tại</string>
-    <string name="usage_streak_days">%1$d ngày</string>
+    <plurals name="usage_streak_days">
+        <item quantity="other">%1$d ngày</item>
+    </plurals>
     <string name="usage_longest_streak">Chuỗi dài nhất</string>
     <string name="usage_tokens">Thống kê token</string>
     <string name="usage_period_week">7 ngày</string>
@@ -966,4 +978,11 @@
             <string name="usage_chart_weekly">Token mỗi tuần</string>
             <string name="usage_by_model">Token theo mô hình</string>
         <string name="usage_other">Khác</string>
+    <string name="session_tools_header">%1$d / %2$d (%3$d token)</string>
+    <string name="session_tools_group_meta">%1$d công cụ (%2$d token)</string>
+    <string name="session_tools_tokens">%1$d token</string>
+    <string name="session_tools_off_switch">Tắt trong phiên này</string>
+    <string name="session_tools_off_empty">Không có công cụ khả dụng</string>
+    <string name="session_tools_off_low_context">Không được gửi trong chế độ ngữ cảnh thấp</string>
+    <string name="session_tools_failed">Không đọc được danh sách công cụ</string>
 </resources>

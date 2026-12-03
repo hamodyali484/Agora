@@ -36,7 +36,7 @@ internal data class ToolDetailCodeArgument(
 )
 
 internal sealed interface ToolDetailBody {
-    data class Active(val text: String, val output: String?) : ToolDetailBody
+    data class Active(val text: String, val output: String?, val progress: Float? = null) : ToolDetailBody
     data class Failed(val text: String, val output: String?) : ToolDetailBody
     data class Stopped(val text: String) : ToolDetailBody
     data class Muted(val text: String) : ToolDetailBody
@@ -105,6 +105,20 @@ internal fun Resources.toolDetailPresentation(segment: MessageSegment): ToolDeta
     )
 }
 
+/**
+ * Phone claim failures whose copy belongs to resources. A timeout stays a timeout so an
+ * unanswered approval card never reads as a refusal by the user.
+ */
+internal fun Resources.phoneClaimFailureSummary(presentation: ToolPresentation): String? {
+    if (presentation.kind != ToolKind.PHONE || presentation.toolName != "phone_claim") return null
+    val error = ((presentation.result as? JsonObject)?.get("error") as? JsonPrimitive)?.contentOrNull
+    return when (error) {
+        "claim_denied" -> getString(R.string.phone_claim_denied)
+        "claim_timeout" -> getString(R.string.tool_state_timeout)
+        else -> null
+    }
+}
+
 /** Tool kinds whose card must state which device executed the call. */
 internal fun ToolKind.runsOnShellServer(): Boolean = when (this) {
     ToolKind.SHELL_LIST,
@@ -140,6 +154,7 @@ private fun codeArgument(kind: ToolKind, arguments: JsonObject): ToolDetailCodeA
         ToolKind.FILE_WRITE, ToolKind.MEMORY_CREATE, ToolKind.SKILL_CREATE -> true
         ToolKind.MEMORY_EDIT, ToolKind.SKILL_EDIT ->
             if (arguments.option("operation") == "replace") true else return null
+        // Historical calls could omit mode; retain only their read-side rendering.
         ToolKind.MEMORY_UPDATE_ACTIVE -> when (arguments.option("mode") ?: "replace") {
             "replace" -> true
             "append", "prepend" -> false
@@ -214,13 +229,15 @@ private fun Resources.toolDetailBody(presentation: ToolPresentation): ToolDetail
         )
     }
     return when (presentation.state) {
-        ToolPresentationState.CALLING -> ToolDetailBody.Active(toolSummary(presentation), presentation.liveOutput)
+        ToolPresentationState.CALLING -> ToolDetailBody.Active(toolSummary(presentation), presentation.liveOutput, presentation.liveFraction)
         ToolPresentationState.RUNNING,
         ToolPresentationState.BACKGROUND_RUNNING -> ToolDetailBody.Active(
             toolSummary(presentation), presentation.liveOutput ?: (presentation.result as? JsonObject).string("output"),
+            presentation.liveFraction,
         )
         ToolPresentationState.FAILED -> ToolDetailBody.Failed(
-            presentation.errorMessage ?: if (presentation.kind == ToolKind.FILE_TRANSFER) fileTransferSummary(presentation)
+            phoneClaimFailureSummary(presentation) ?: presentation.errorMessage
+                ?: if (presentation.kind == ToolKind.FILE_TRANSFER) fileTransferSummary(presentation)
                 else getString(R.string.tool_call_failed), presentation.liveOutput,
         )
         // Shell kinds settle TIMED_OUT through the Shell body above; this only backstops other kinds.
