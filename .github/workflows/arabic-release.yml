@@ -117,3 +117,10 @@ jobs:
             --title "Agora Arabic ${version} (${tag})" \
             --notes "$notes" \
             --target "$GITHUB_SHA"
+
+      # Anchored so a hand-cut tag such as `arabic-manual` is never pruned.
+      - name: Prune old per-run releases
+        if: ${{ success() }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/scripts/prune-releases.sh '^arabic-[0-9]+$' 5
