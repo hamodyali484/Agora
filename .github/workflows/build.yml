@@ -50,6 +50,7 @@ jobs:
         run: |
           ./gradlew :app:testPlayDebugUnitTest --tests 'com.newoether.agora.sandbox.PlaySandboxFlavorTest' --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
 
+      # Debugging aid only, consumed by a human reading this run — not a delivery channel.
       - name: Upload test reports
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
@@ -67,12 +68,14 @@ jobs:
             build-logic/build/reports/tests/
             build-logic/build/test-results/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 1
 
   build:
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -133,8 +136,28 @@ jobs:
             }
           done
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: agora-fdroid-release
-          path: app/build/outputs/apk/fdroid/release/*.apk
+      # The APK is delivered from the Releases page, never from a workflow artifact.
+      # Pull requests build and verify only; they must not publish anything.
+      - name: Publish GitHub Release with the APK
+        if: ${{ github.event_name != 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(grep -m1 'versionName = ' app/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
+          tag="fdroid-v1.0.${GITHUB_RUN_NUMBER}"
+          apk_path=$(find app/build/outputs/apk/fdroid/release -name '*.apk' -print -quit)
+          test -n "$apk_path"
+          apk_name="Agora-fdroid-${version}-${tag}.apk"
+          cp "$apk_path" "$apk_name"
+          notes=$(printf 'Agora F-Droid build.\n\n- version: %s\n- flavor: fdroid (universal APK)\n- commit: %s\n- run: %s\n' \
+            "$version" "$GITHUB_SHA" "$GITHUB_RUN_NUMBER")
+          gh release create "$tag" "$apk_name" \
+            --title "Agora F-Droid ${version} (${tag})" \
+            --notes "$notes" \
+            --target "$GITHUB_SHA"
+
+      - name: Prune old per-run releases
+        if: ${{ github.event_name != 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash .github/scripts/prune-releases.sh '^fdroid-v1\.0\.[0-9]+$' 5
