@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Search
+import com.newoether.agora.ui.icons.MessageRouteIcon
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -91,6 +92,7 @@ internal fun ChatTopBar(
     viewModel: ChatViewModel,
     dialogState: ChatAppDialogState,
     conversationInteraction: ConversationInteractionProjection,
+    onNavigationClick: () -> Unit = {},
     conversations: List<ChatConversation>,
     totalTokens: Int,
     contextTokenBudget: Int,
@@ -109,6 +111,10 @@ internal fun ChatTopBar(
     val isLoading by viewModel.isLoading.collectAsState()
     val submittingOwnerIds by viewModel.conversationComposerSubmission.activeOwnerIds.collectAsState()
     val customProviders by viewModel.settings.customProviders.collectAsState()
+    val voiceChatController = viewModel.voiceChat
+    val audioCoordinator = voiceChatController.audioCoordinator
+    val voiceCallActive by audioCoordinator.isActive.collectAsState()
+    val voiceAudioDevices by audioCoordinator.devices.collectAsState()
     val focusManager = LocalFocusManager.current
     val haptics = LocalAgoraHaptics.current
     val metadataEnabled = !isNewChatMode && currentConversationId != null &&
@@ -153,6 +159,7 @@ internal fun ChatTopBar(
             focusManager.clearFocus()
         },
         onSearchClick = conversationInteraction::activateSearch,
+        onNavigationClick = onNavigationClick,
         onSystemPromptClick = dialogState::showPrompt,
         onForkConversation = onForkConversation,
         onShareConversation = {
@@ -171,6 +178,19 @@ internal fun ChatTopBar(
             }
         },
         onNewChat = onNewChat,
+        peerDraft = if (isNewChatMode) viewModel.conversationComposer.peerDraft else null,
+        peerDraftEditable = com.newoether.agora.viewmodel.NEW_CHAT_WORKSPACE_ID !in submittingOwnerIds,
+        existingSync = { existingChatSync(viewModel, currentConversation) },
+        voiceAudioControl = if (voiceCallActive) {
+            {
+                VoiceAudioDeviceControl(
+                    state = voiceAudioDevices,
+                    buttonSize = chatTopBarButtonSize,
+                    onOutputRoute = audioCoordinator::setOutputRoute,
+                    onInputRoute = audioCoordinator::setInputRoute,
+                )
+            }
+        } else null,
     )
 }
 
@@ -205,6 +225,8 @@ internal fun ChatTopBar(
     onSearchNext: () -> Unit = {},
     onSearchDismiss: () -> Unit = {},
     onSearchClick: () -> Unit = {},
+    navigationEnabled: Boolean = conversationActionsEnabled,
+    onNavigationClick: () -> Unit = {},
     onSystemPromptClick: () -> Unit,
     onForkConversation: () -> Unit = {},
     onShareConversation: () -> Unit = {},
@@ -214,7 +236,11 @@ internal fun ChatTopBar(
     trailingActions: (@Composable RowScope.() -> Unit)? = null,
     newChatEnabled: Boolean = true,
     newChatDescription: String? = null,
+    peerDraft: com.newoether.agora.viewmodel.PeerNewChatScope? = null,
+    peerDraftEditable: Boolean = true,
+    existingSync: (@Composable () -> ExistingChatSync?)? = null,
     moreMenuContent: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
+    voiceAudioControl: (@Composable () -> Unit)? = null,
 ) {
     var moreMenuOpen by remember(
         if (moreMenuContent == null) currentConversationId else null,
@@ -224,6 +250,11 @@ internal fun ChatTopBar(
     var moreMenuRequest by remember { mutableStateOf<Any?>(null) }
     val menuRequest = moreMenuRequest
     val menuConversationId = moreMenuConversationId
+    // Resolve the peer in the bar's composition, not the popup. Recreating the IO producer
+    // on each open inserted a wider row after the end-aligned menu was already measured.
+    val peerChat = if (moreMenuContent == null && !isNewChatMode && currentConversationId != null) {
+        existingSync?.invoke()?.takeIf { it.id == currentConversationId }
+    } else null
     val latestConversationId by rememberUpdatedState(if (isNewChatMode) null else currentConversationId)
     val hasConversationTarget = !isNewChatMode && currentConversationId != null &&
         menuConversationId == currentConversationId
@@ -570,11 +601,13 @@ internal fun ChatTopBar(
 
                 Spacer(modifier = Modifier.width(16.dp))
 
-                // Actions capsule: system prompt + new chat
+                // Actions capsule: new chat, options menu; the new-chat slot crossfades into the
+                // in-call voice audio switcher while a Voice Chat session is open.
+                val actionButtonCount = 2
                 ChatTopBarCapsule(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .width(chatTopBarButtonSize * 2 + chatTopBarButtonInset * 2)
+                        .width(chatTopBarButtonSize * actionButtonCount + chatTopBarButtonInset * 2)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxHeight(),
@@ -582,8 +615,17 @@ internal fun ChatTopBar(
                     ) {
                         Spacer(modifier = Modifier.width(chatTopBarButtonInset))
                         if (trailingActions != null) trailingActions() else {
-                        IconButton(onClick = onNewChat, enabled = newChatEnabled, modifier = Modifier.size(chatTopBarButtonSize)) {
-                            Icon(Icons.Rounded.Add, contentDescription = newChatDescription ?: stringResource(R.string.new_chat), modifier = Modifier.size(30.dp))
+                        Crossfade(
+                            targetState = voiceAudioControl != null,
+                            label = "topBarVoiceSlot",
+                        ) { showVoiceSlot ->
+                            if (showVoiceSlot) {
+                                voiceAudioControl?.invoke()
+                            } else {
+                                IconButton(onClick = onNewChat, enabled = newChatEnabled, modifier = Modifier.size(chatTopBarButtonSize)) {
+                                    Icon(Icons.Rounded.Add, contentDescription = newChatDescription ?: stringResource(R.string.new_chat), modifier = Modifier.size(30.dp))
+                                }
+                            }
                         }
                         Box {
                             IconButton(
@@ -609,7 +651,29 @@ internal fun ChatTopBar(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                                 tonalElevation = 16.dp,
                             ) {
+                                AgoraDropdownMenuItem(
+                                    text = { Text(stringResource(R.string.message_navigation)) },
+                                    leadingIcon = { Icon(MessageRouteIcon, null) },
+                                    enabled = navigationEnabled,
+                                    onClick = {
+                                        moreMenuOpen = false
+                                        onNavigationClick()
+                                    },
+                                )
                                 if (moreMenuContent != null) moreMenuContent { moreMenuOpen = false } else {
+                                if (isNewChatMode && peerDraft != null) {
+                                    NewChatSyncItem(peerDraft, peerDraftEditable) { moreMenuOpen = false }
+                                } else if (hasConversationTarget && peerChat != null && peerChat.id == menuConversationId) {
+                                    ChatSyncItem(peerChat.device, peerChat.shared, enabled = deleteEnabled) {
+                                        if (latestMenuOpen && menuRequest != null && menuRequest === moreMenuRequest &&
+                                            latestDeleteEnabled && menuConversationId == latestConversationId
+                                        ) {
+                                            moreMenuOpen = false
+                                            moreMenuRequest = null
+                                            peerChat.toggle()
+                                        }
+                                    }
+                                }
                                 AgoraDropdownMenuItem(
                                     text = { Text(stringResource(R.string.conversation_search)) },
                                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
@@ -667,7 +731,11 @@ internal fun ChatTopBar(
                                     },
                                 )
                                 AgoraDropdownMenuItem(
-                                    text = { Text(stringResource(R.string.delete), color = deleteColor) },
+                                    text = {
+                                        val shared = peerChat?.shared == true && peerChat.id == menuConversationId
+                                        val label = if (shared) R.string.peer_trash_action else R.string.delete
+                                        Text(stringResource(label), color = deleteColor)
+                                    },
                                     leadingIcon = {
                                         Icon(Icons.Rounded.Delete, contentDescription = null, tint = deleteColor)
                                     },

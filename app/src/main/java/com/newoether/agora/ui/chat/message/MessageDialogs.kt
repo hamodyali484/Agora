@@ -1,8 +1,5 @@
 package com.newoether.agora.ui.chat.message
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -15,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.res.stringResource
 import com.newoether.agora.R
@@ -23,6 +19,7 @@ import com.newoether.agora.model.ChatMessage
 import com.newoether.agora.model.Participant
 import com.newoether.agora.data.CustomProviderConfig
 import com.newoether.agora.data.modelDisplayName
+import com.newoether.agora.ui.components.InfoDialog
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -60,49 +57,18 @@ internal fun MessageInfoDialog(
         stringResource(R.string.token_count, it)
     } ?: "—"
 
-    AlertDialog(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.message_info), fontWeight = FontWeight.Bold) },
-        text = {
-            Column {
-                Text(stringResource(R.string.time_with_label, dateString), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp))
-                if (message.participant == Participant.MODEL) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(stringResource(R.string.model_with_label, modelDisplay), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp))
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        stringResource(
-                            R.string.input_tokens_with_label,
-                            inputTokens,
-                        ),
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                        ),
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        stringResource(
-                            R.string.output_tokens_with_label,
-                            outputTokens,
-                        ),
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                        ),
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        stringResource(R.string.generation_speed_with_label, generationSpeed),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
-                    )
-                }
+    InfoDialog(
+        title = stringResource(R.string.message_info),
+        lines = buildList {
+            add(stringResource(R.string.time_with_label, dateString))
+            if (message.participant == Participant.MODEL) {
+                add(stringResource(R.string.model_with_label, modelDisplay))
+                add(stringResource(R.string.input_tokens_with_label, inputTokens))
+                add(stringResource(R.string.output_tokens_with_label, outputTokens))
+                add(stringResource(R.string.generation_speed_with_label, generationSpeed))
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.provider_close)) }
-        }
+        onDismiss = onDismiss,
     )
 }
 
@@ -111,6 +77,7 @@ internal fun MessageInfoDialog(
 internal fun ContextCompactDeleteDialog(
     enabled: Boolean = true,
     pending: Boolean = false,
+    scopeNote: String? = null,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -127,7 +94,7 @@ internal fun ContextCompactDeleteDialog(
                 fontWeight = FontWeight.Bold,
             )
         },
-        text = { Text(stringResource(R.string.delete_compact_message_confirm)) },
+        text = { Text(stringResource(R.string.delete_compact_message_confirm) + scopeNote.suffix()) },
         confirmButton = {
             TextButton(
                 onClick = onConfirm,
@@ -157,6 +124,7 @@ internal fun MessageDeleteDialog(
     deletesConversation: Boolean = false,
     enabled: Boolean = true,
     pending: Boolean = false,
+    scopeNote: String? = null,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -181,7 +149,7 @@ internal fun MessageDeleteDialog(
                 stringResource(
                     if (deletesConversation) R.string.delete_conversation_from_message_confirm
                     else R.string.delete_message_confirm,
-                ),
+                ) + scopeNote.suffix(),
             )
         },
         confirmButton = {
@@ -204,3 +172,5 @@ internal fun MessageDeleteDialog(
         }
     )
 }
+
+private fun String?.suffix(): String = this?.let { "\n\n$it" }.orEmpty()

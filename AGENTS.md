@@ -63,13 +63,31 @@ Arabic/Hebrew content is laid out as an LTR paragraph. The fix derives direction
 
 ## Pulling upstream updates
 
+Our delta is small: keep it re-applied on top of a clean upstream, never a hand-merge of the
+whole tree. Take upstream as-is, then re-apply our RTL commits (the only conflicts that can
+happen are in the handful of files we touched):
+
 ```bash
 cd ~/files/ideas/Agora
 git fetch upstream master
 git switch arabic
-git rebase upstream/master          # on conflicts keep the RTL logic, never drop it
+git rebase upstream/master          # on conflicts keep the RTL logic, never drop it; drop commits already upstream
+# private files stay as the last commit on top: AGENTS.md, ARABIC_BASE, .github/workflows/arabic-release.yml
 git rev-parse upstream/master > ARABIC_BASE
 ```
+
+Do not resolve conflicts by editing upstream files by hand: reset to `upstream/master`, then
+re-apply our commits (`git cherry-pick`) and re-touch only what upstream renamed or moved
+(e.g. sherpa AAR name). The `fix/arabic-rtl` branch is the same delta without our private files.
+
+Conflicts to expect when upstream touches our surfaces:
+
+- `util/GradientBlur.kt`, `ui/chat/ChatApp.kt` — keep our `topFadeHeightDp` fallback and
+  upstream's `chatTopBlur`/`chatContentPivotY`.
+- `MainActivity.kt` — upstream's `ActivityLanguage` already covers our locale attach.
+- `ui/onboarding/OnboardingProviderPages.kt`, `util/AppLocale.kt` — keep `rememberContentTextDirection`
+  on user-content texts only.
+- sherpa AAR is `app/libs/sherpa-onnx-2.0.3.aar` (`bash ./.github/fetch-sherpa-aar.sh`).
 
 Verify, then publish:
 

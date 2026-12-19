@@ -25,6 +25,7 @@ import com.newoether.agora.automation.TaskManager
 import com.newoether.agora.tool.AutomationToolProvider
 import com.newoether.agora.tool.McpToolProvider
 import com.newoether.agora.mcp.McpRegistry
+import com.newoether.agora.sandbox.ProotSandboxManagerFactory
 import com.newoether.agora.sandbox.SandboxManagerFactory
 import com.newoether.agora.service.MaintenanceDebtWorker
 import com.newoether.agora.service.AskUserNotifier
@@ -121,6 +122,9 @@ class AppContainer(
 
     @Volatile
     private var processServicesStarted = false
+    internal val peerSync by lazy {
+        com.newoether.agora.sync.PeerSyncService(appContext, database, appScope)
+    }
 
     /** Starts necessary process work after the narrow conversation list has published. */
     @Synchronized
@@ -130,6 +134,9 @@ class AppContainer(
         taskManager.start()
         automationScheduler.start()
         processServicesStarted = true
+        appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            if (peerSync.state.value.enabled) peerSync.resume()
+        }
         appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 if (database.maintenanceDebtDao().hasDebt()) MaintenanceDebtWorker.schedule()
@@ -299,35 +306,9 @@ class AppContainer(
     /** Lets native import quiesce Task/Loop generation without serializing ordinary executions. */
     val automationExecutionGate: AutomationExecutionGate by lazy { AutomationExecutionGate() }
 
-    // ── Sandbox (flavor-specific) ─────────────────────────────
-
-    val sandboxManagerFactory: SandboxManagerFactory? by lazy {
-        try {
-            // fdroid flavor provides FdroidSandboxManagerFactory
-            Class.forName("com.newoether.agora.sandbox.FdroidSandboxManagerFactory")
-                .getDeclaredConstructor(
-                    android.content.Context::class.java,
-                    com.newoether.agora.data.repository.SettingsRepository::class.java,
-                )
-                .newInstance(appContext, settingsRepository) as SandboxManagerFactory
-        } catch (_: ClassNotFoundException) {
-            // play flavor provides PlaySandboxManagerFactory
-            try {
-                Class.forName("com.newoether.agora.sandbox.PlaySandboxManagerFactory")
-                    .getDeclaredConstructor()
-                    .newInstance() as SandboxManagerFactory
-            } catch (_: ClassNotFoundException) {
-                null
-            } catch (e: Exception) {
-                // Class exists but failed to construct — this is a real error, not a flavor miss.
-                com.newoether.agora.util.DebugLog.e("AppContainer", "PlaySandboxManagerFactory init failed", e)
-                null
-            }
-        } catch (e: Exception) {
-            // FdroidSandboxManagerFactory exists but failed to construct.
-            com.newoether.agora.util.DebugLog.e("AppContainer", "FdroidSandboxManagerFactory init failed", e)
-            null
-        }
+    // Chat, attachments and background tasks share one manager in both distributions.
+    val sandboxManagerFactory: SandboxManagerFactory by lazy {
+        ProotSandboxManagerFactory(appContext) { settingsRepository }
     }
 
     // ── Headless task execution (process-scoped) ──────────────
@@ -451,6 +432,7 @@ class AppContainer(
         ChatRuntime(
             application = application,
             appContext = appContext,
+            speechStore = settingsManager.speechRecognition,
             conversations = conversationRepository,
             settings = settingsRepository,
             memoryManager = memoryManager,
@@ -509,7 +491,7 @@ class AppContainer(
             context = appContext,
             devices = { settingsRepository.shellDevices.value },
             sandboxEnabled = { settingsRepository.sandboxEnabled.value },
-            sandbox = { sandboxManagerFactory?.takeIf { it.isAvailable() }?.create() },
+            sandbox = { sandboxManagerFactory.create() },
             scope = appScope,
         )
         val loadWebUiMessage: suspend (String, String) -> com.newoether.agora.model.ChatMessage? =
@@ -536,7 +518,9 @@ class AppContainer(
                 addresses = WebUiController::interfaceAddresses,
             ),
             syncSession = { login, incoming, send -> webUiSync.serve(login, incoming, send) },
-            upload = { login, id, seq, name, mime, type, size, input -> webUiSync.upload(login, id, seq, name, mime, type, size, input) },
+            upload = { login, id, seq, name, mime, type, size, input, uploadId ->
+                webUiSync.upload(login, id, seq, name, mime, type, size, input, uploadId)
+            },
             previewAttachment = { login, connection, seq, id, kind, index, consume ->
                 webUiSync.previewAttachment(login, connection, seq, id, kind, index, consume)
             },
@@ -550,7 +534,7 @@ class AppContainer(
                 context = appContext,
                 devices = { settingsRepository.shellDevices.value },
                 sandboxEnabled = { settingsRepository.sandboxEnabled.value },
-                sandbox = { sandboxManagerFactory?.takeIf { it.isAvailable() }?.create() },
+                sandbox = { sandboxManagerFactory.create() },
                 loadMessage = loadWebUiMessage,
             ),
             htmlPreviewImage = { previewMedia.previewImage(it) },
@@ -559,6 +543,7 @@ class AppContainer(
     // Built on the first browser connection, so app start never touches conversation data here.
     private val webUiSync: com.newoether.agora.webui.WebUiSync by lazy {
         com.newoether.agora.webui.WebUiSync(
+            peerSync = { peerSync },
             conversations = conversationRepository,
             registry = conversationStateRegistry,
             executionCoordinator = conversationExecutionCoordinator,
@@ -569,6 +554,7 @@ class AppContainer(
             customProviders = settingsRepository.customProviders,
             openChatSession = { scope ->
                 com.newoether.agora.webui.WebUiChatSession(
+                    peerDraft = com.newoether.agora.viewmodel.PeerNewChatScope(application as? com.newoether.agora.AgoraApplication, scope),
                     generation = chatRuntime.messageGeneration,
                     generationStop = chatRuntime.generationStop,
                     clients = chatRuntime.clients,
@@ -582,13 +568,14 @@ class AppContainer(
                     uploadDirectory = appContext.filesDir,
                     compactFailureMessage = { com.newoether.agora.viewmodel.compactFailureMessage(appContext, it) },
                     onConversationOpened = chatRuntime.onConversationOpened,
-                    allowLocalSandbox = {
-                        sandboxManagerFactory?.isAvailable() == true &&
-                            settingsRepository.sandboxEnabled.value &&
-                            settingsRepository.attachmentMode.value ==
-                                com.newoether.agora.util.Constants.ATTACHMENT_MODE_SANDBOX_LINK
+                    attachmentPolicy = {
+                        val enabled = settingsRepository.sandboxEnabled.value
+                        com.newoether.agora.viewmodel.AttachmentPolicy(
+                            settingsRepository.attachmentModes.value, enabled,
+                            enabled && sandboxManagerFactory.create().let { !it.isInstallingRootfs.value && it.isAvailableSync() },
+                        )
                     },
-                    sandboxHomeDir = { sandboxManagerFactory?.takeIf { it.isAvailable() }?.let { java.io.File(appContext.filesDir, "sandbox-home") } },
+                    sandboxHomeDir = { sandboxManagerFactory.create().getSandboxHomeDir() },
                 )
             },
             forkShare = chatRuntime.conversationForkShare,

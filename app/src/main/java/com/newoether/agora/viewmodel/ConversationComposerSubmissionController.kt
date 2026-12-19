@@ -66,6 +66,8 @@ internal class ConversationComposerSubmissionController(
         retry: () -> Unit,
     ) -> Unit = { _, _ -> },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val peerDraft: PeerNewChatScope? = null,
+    private val onSyncReviewRequired: () -> Unit = {},
 ) {
     private class OwnerSubmission {
         val state = MutableStateFlow(ConversationComposerSubmissionSnapshot())
@@ -81,6 +83,8 @@ internal class ConversationComposerSubmissionController(
         val target: ForegroundSendTarget,
         val text: String,
         val attachmentIds: List<String>,
+        /** Attachments that ride alongside the message without ever entering the composer draft. */
+        val inlineAttachments: List<SelectedAttachment> = emptyList(),
     ) {
         val ownerId: String get() = target.ownerId
         val acceptanceStarted = AtomicBoolean(false)
@@ -135,8 +139,13 @@ internal class ConversationComposerSubmissionController(
         ownerId: String,
         text: String,
         attachmentIds: List<String>,
+        inlineAttachments: List<SelectedAttachment> = emptyList(),
     ): Boolean {
-        val target = captureTarget(ownerId) ?: return false
+        val destination = captureTarget(ownerId) ?: return false
+        val target = if (peerDraft == null) destination else peerDraft.capture(destination) ?: run {
+            onSyncReviewRequired()
+            return false
+        }
         val owner = owner(ownerId)
         val request = synchronized(owner) {
             if (owner.request != null) return false
@@ -145,6 +154,7 @@ internal class ConversationComposerSubmissionController(
                 target = target,
                 text = text,
                 attachmentIds = attachmentIds.toList(),
+                inlineAttachments = inlineAttachments.toList(),
             ).also { frozen ->
                 owner.request = frozen
                 owner.cancelWaitingRequested = false
@@ -254,22 +264,24 @@ internal class ConversationComposerSubmissionController(
             composers.awaitProcessing(request.ownerId, request.attachmentIds.toSet())
             markStage("resolve-ready-attachments")
             val settledComposer = composers.state(request.ownerId).value
+            if (!composers.canSend(settledComposer.attachments)) return
             val acceptedAdmission = admission.withSettledComposerDraft(
                 acceptedText = request.text,
                 settledAttachments = settledComposer.attachments,
             )
             request.expectedNewChatWorkspace = acceptedAdmission.newChatPersistSnapshot
-            val readyAttachments = settledComposer.attachments
-                .associateBy(SelectedAttachment::localId)
-                .let { currentById ->
-                    request.attachmentIds.mapNotNull { id ->
-                        currentById[id]?.takeIf(
-                            SelectedAttachment::hasCanonicalReadyArtifact,
-                        )
-                    }
-                }
-                .map { attachment ->
-                    attachment.copy(storage = attachment.storage.transferForSend())
+            val readyAttachments = (
+                settledComposer.attachments
+                    .associateBy(SelectedAttachment::localId)
+                    .let { currentById ->
+                        request.attachmentIds.mapNotNull { id ->
+                            currentById[id]?.takeIf(
+                                SelectedAttachment::hasCanonicalReadyArtifact,
+                            )
+                        }
+                    } + request.inlineAttachments
+                ).map { attachment ->
+                    attachment.copy(storage = attachment.storage.transferForSend(), draftOriginal = null, originalMimeType = null)
                 }
             if (request.text.isBlank() && readyAttachments.isEmpty()) return
             if (!startSubmitting(owner, request)) return
@@ -340,6 +352,9 @@ internal class ConversationComposerSubmissionController(
             return
         }
         request.acceptedAndCleared.set(true)
+        if (request.ownerId == NEW_CHAT_WORKSPACE_ID) {
+            peerDraft?.accepted(composers.state(request.ownerId).value)
+        }
         val reclaimable = clearResult.attachments.filterNot { attachment ->
             attachment.localId in request.durableAttachmentIds
         }

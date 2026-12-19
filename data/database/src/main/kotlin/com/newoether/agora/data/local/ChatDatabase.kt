@@ -31,6 +31,13 @@ import com.newoether.agora.data.local.migration.MIGRATION_44_45
 import com.newoether.agora.data.local.migration.MIGRATION_46_47
 import com.newoether.agora.data.local.migration.MIGRATION_47_48
 import com.newoether.agora.data.local.migration.MIGRATION_48_49
+import com.newoether.agora.data.local.migration.MIGRATION_49_50
+import com.newoether.agora.data.local.migration.MIGRATION_50_51
+import com.newoether.agora.data.local.migration.MIGRATION_51_52
+import com.newoether.agora.data.local.migration.MIGRATION_52_53
+import com.newoether.agora.data.local.migration.MIGRATION_53_54
+import com.newoether.agora.data.local.migration.MIGRATION_54_55
+import com.newoether.agora.data.local.migration.MIGRATION_55_56
 import com.newoether.agora.data.local.migration.MIGRATION_45_46
 import com.newoether.agora.data.local.migration.MIGRATION_43_44
 import com.newoether.agora.data.local.migration.MIGRATION_42_43
@@ -60,6 +67,11 @@ import java.util.concurrent.Executor
         AttachmentReferenceState::class,
         ConversationAttachmentDirectory::class,
         UsageLedgerRow::class,
+        SyncRoot::class,
+        SyncFact::class,
+        SyncDetail::class,
+        SyncLifecycle::class,
+        SyncRemoval::class,
     ],
     version = ChatDatabase.CURRENT_VERSION,
     exportSchema = true
@@ -93,9 +105,10 @@ abstract class ChatDatabase : RoomDatabase() {
     abstract fun semanticMetadataDao(): SemanticMetadataDao
     abstract fun storageUsageDao(): StorageUsageDao
     abstract fun usageLedgerDao(): UsageLedgerDao
+    abstract fun syncHistoryDao(): SyncHistoryDao
 
     companion object {
-        const val CURRENT_VERSION = 49
+        const val CURRENT_VERSION = 56
         const val DB_NAME = "agora_db"
 
         val ALL_MIGRATIONS = listOf(
@@ -287,6 +300,13 @@ abstract class ChatDatabase : RoomDatabase() {
             MIGRATION_46_47,
             MIGRATION_47_48,
             MIGRATION_48_49,
+            MIGRATION_49_50,
+            MIGRATION_50_51,
+            MIGRATION_51_52,
+            MIGRATION_52_53,
+            MIGRATION_53_54,
+            MIGRATION_54_55,
+            MIGRATION_55_56,
         )
 
         fun inspectCompatibility(context: Context): DatabaseCompatibility {

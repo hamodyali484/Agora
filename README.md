@@ -9,7 +9,7 @@
   [![Platform: Android](https://img.shields.io/badge/Platform-Android-green.svg)](https://developer.android.com)
   [![Kotlin](https://img.shields.io/badge/Kotlin-Native-blue.svg)](https://kotlinlang.org/)
 
-  [Website](https://agora.newoether.com) · [User Manual](https://newo-ether.github.io/Agora/)
+  [Website](https://agora.newoether.com) · [User Manual](https://newo-ether.github.io/Agora/) · [**Get Agora Desktop for Windows**](https://github.com/newo-ether/AgoraDesktop/releases/latest)
 
   <img src="assets/feature_graphic.png" alt="Agora — A BYOK AI app that takes back your data sovereignty." width="100%" />
 </div>
@@ -27,27 +27,42 @@
 [![Google Play](https://img.shields.io/badge/Google_Play-Install-blue?logo=google-play)](https://play.google.com/store/apps/details?id=com.newoether.agora)
 &nbsp;&nbsp;
 [![GitHub Releases](https://img.shields.io/badge/GitHub-Releases-blue?logo=github)](https://github.com/newo-ether/Agora/releases)
+&nbsp;&nbsp;
+[![Agora Desktop for Windows x64](https://img.shields.io/badge/Windows_x64-Agora_Desktop-0078D4)](https://github.com/newo-ether/AgoraDesktop/releases/latest)
 
 Agora is an open-source Android client for using your own model accounts and endpoints. It stores conversations locally, sends model requests directly to the selected provider, supports non-linear message branches and Context Compact, and can extend agent runs with MCP, automation, search, memory, local models, and remote shell tools.
+
+### Continue a conversation on Windows
+
+[**Download Agora Desktop for Windows x64**](https://github.com/newo-ether/AgoraDesktop/releases/latest) to pick up a chat on your PC, including branches, tool history and attachments. Device Sync connects one Android device and one Windows PC directly over a private network with end-to-end encryption.
+
+Open **Settings → Device Sync** on both devices. Choose **Pair Device** on Windows, scan the QR code on Android and compare the codes before approving. Turn on **Sync Chat** for an existing conversation, or enable **Sync New Chats** on either device for future chats created there. Both devices need to be reachable for changes to transfer.
+
+[Desktop setup and source code](https://github.com/newo-ether/AgoraDesktop)
 
 ## Screenshots
 
 <table>
 <tr>
-<td width="33%"><img src="assets/screenshot_1.jpg?v=20260920" alt="Chat" width="100%"/></td>
-<td width="33%"><img src="assets/screenshot_2.jpg?v=20260920" alt="Tools" width="100%"/></td>
-<td width="33%"><img src="assets/screenshot_3.jpg?v=20260920" alt="Settings" width="100%"/></td>
+<td width="33%"><img src="assets/screenshot_1.jpg?v=20261214" alt="Chat" width="100%"/></td>
+<td width="33%"><img src="assets/screenshot_2.jpg?v=20261214" alt="Conversations" width="100%"/></td>
+<td width="33%"><img src="assets/screenshot_3.jpg?v=20261214" alt="Settings" width="100%"/></td>
 </tr>
 </table>
 
 ## Features
 
-- **Ten built-in provider types:** OpenAI, Anthropic, Google Gemini, DeepSeek, Qwen/DashScope, OpenRouter, OpenCode Go, Groq, Ollama, and Local llama.cpp; custom endpoints support OpenAI-compatible, Google, or Anthropic protocols.
+- **Providers:** OpenAI, ChatGPT Account, Anthropic, Google Gemini, DeepSeek, DeepSeek Account, Qwen/DashScope, OpenRouter, OpenCode Go, Groq, Ollama and Local llama.cpp. Custom endpoints support OpenAI-compatible, Google and Anthropic protocols.
+- **Remote:** Connect to [Filo](https://github.com/newo-ether/filo) for Codex and Claude sessions. View native history, answer pending questions and follow reported plans and goals. Controls vary by session.
+- **Voice calls:** Streaming speech detection, transcription and read-aloud with interruption handling.
 - **Tree-structured conversations:** edit or regenerate earlier messages without discarding alternative branches.
+- **Plan:** track one Goal and a Todo checklist per conversation. Open either capsule to see details. Settings → Plan controls each tool and whether the latest Compact summary carries the plan into the next request.
+- **Prompt templates:** insert variables as inline chips or switch to plain text with double braces. The default memory catalog lists saved names and descriptions when access is enabled.
 - **Token-budget context:** 4K–1M estimated-token budgets and non-destructive Compact capsules that retain a verbatim recent suffix.
-- **Agentic tools:** web search, memory, past-conversation RAG, image generation, MCP servers, Tasks/Loops, remote shell/files, durable Conch jobs, and an F-Droid Alpine sandbox.
-- **Local intelligence:** GGUF chat models and local embeddings through llama.cpp.
-- **Portable data:** versioned `.agora` ZIP archives, ChatGPT/Claude imports, and scheduled backups.
+- **Agentic tools:** web search, memory, past-conversation RAG, image generation, MCP servers, Tasks/Loops, remote shell/files, durable Conch jobs, and a Linux sandbox with Alpine, Debian, and Ubuntu in both Play and F-Droid builds.
+- **Local intelligence** — Import your own GGUF or choose Recommended Models during setup or in a new local model editor. Downloads show size, license and source before you start. Agora verifies the file before use. Vision needs a compatible projector.
+- **Message Navigation** — In Android chat and Remote, scroll to reveal the top, previous user message, next user message and bottom buttons. Hide them in Settings → Appearance. More → Message Navigation opens the full-screen index of both sides of the conversation. Very long messages open in a searchable reader.
+- **Portable data:** versioned `.agora` ZIP archives, ChatGPT/Claude imports, and scheduled backups that reuse unchanged conversations and media from a compatible archive.
 - **Customizable UI:** Material 3 themes, fonts, haptics, thinking/tool presentation, and 12 explicit interface languages plus system default.
 
 Conch application-layer encryption is enabled when an API key is configured. A blank-key Conch endpoint sends plain JSON and should use HTTPS. External providers and tools receive only the data needed for the feature you invoke; see the privacy documentation for the full boundary.

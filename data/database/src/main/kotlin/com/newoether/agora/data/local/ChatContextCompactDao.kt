@@ -30,7 +30,7 @@ private fun encodeCompactSelections(selections: Map<String?, String>): String =
  * the atomic graph contract reviewable and under the repository's permanent source-size gate.
  */
 interface ChatContextCompactDao : SemanticMutationDao {
-    @Query("SELECT * FROM conversations WHERE id = :conversationId")
+    @Query("SELECT * FROM conversations WHERE id = :conversationId AND $VISIBLE_CONVERSATION")
     suspend fun getConversation(conversationId: String): ChatEntity?
 
     @Query("SELECT * FROM messages WHERE id = :messageId")
@@ -128,7 +128,7 @@ interface ChatContextCompactDao : SemanticMutationDao {
         """
         UPDATE messages
         SET runId = :newRunId, runSequence = 0, text = '', status = 'SENDING',
-            modelName = :modelName
+            modelName = :modelName, planSnapshotJson = :planSnapshotJson
         WHERE id = :messageId AND runId = :oldRunId
           AND status IN ('SUCCESS', 'ERROR', 'STOPPED')
         """
@@ -138,6 +138,7 @@ interface ChatContextCompactDao : SemanticMutationDao {
         oldRunId: String,
         newRunId: String,
         modelName: String,
+        planSnapshotJson: String?,
     ): Int
 
     /**
@@ -150,6 +151,7 @@ interface ChatContextCompactDao : SemanticMutationDao {
         messageId: String,
         modelName: String,
         expectedSelectedBranchesJson: String,
+        planSnapshotJson: String? = null,
     ): MessageEntity {
         val message = getMessage(messageId) ?: error("Compact disappeared")
         check(getLiveRun(message.conversationId) == null) {
@@ -203,6 +205,7 @@ interface ChatContextCompactDao : SemanticMutationDao {
                 oldRunId = oldRun.id,
                 newRunId = replacementRun.id,
                 modelName = modelName,
+                planSnapshotJson = planSnapshotJson,
             ) == 1
         )
         reparentRunChildren(oldRun.id, replacementRun.id)
@@ -221,6 +224,7 @@ interface ChatContextCompactDao : SemanticMutationDao {
             text = "",
             status = MessageStatus.SENDING,
             modelName = modelName,
+            planSnapshotJson = planSnapshotJson,
         )
     }
 

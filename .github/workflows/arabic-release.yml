@@ -60,14 +60,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Fetch the prebuilt sherpa-onnx AAR
-        run: |
-          mkdir -p app/libs
-          curl -fL --retry 3 -o app/libs/sherpa-onnx-static-link-onnxruntime-2.0.3.aar \
-            https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-static-link-onnxruntime-2.0.3.aar
-          echo "7744a3a8f08f017d59c2d8ed8d9b700345561f5abe9f4e06dc6eaef3a0b977b4  app/libs/sherpa-onnx-static-link-onnxruntime-2.0.3.aar" | sha256sum -c -
+        run: bash ./.github/fetch-sherpa-aar.sh
 
       - name: Build PRoot runtime
         run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
           chmod +x ./build-proot.sh
           ./build-proot.sh
 

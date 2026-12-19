@@ -11,23 +11,15 @@ const RETRY_MAX_MS = 10_000;
 const CLOSE_VIOLATED_POLICY = 1008;
 
 const listeners = new Set();
-let state = {
-  conversations: [],
-  listLoading: true,
-  listHasMore: false,
-  listLimit: 0,
-  searchQuery: "",
-  searchResults: [],
-  searchLoading: false,
-  searchFailed: false,
+const initialState = () => ({
+  conversations: [], listLoading: true, listHasMore: false, listLimit: 0,
+  searchQuery: "", searchResults: [], searchLoading: false, searchFailed: false,
   conversationSearch: null,
   display: null,
   openId: null,
   /** "loading" | "ready" | "deleted" | "failed" while a conversation is open. */
   openStatus: null,
-  path: [],
-  generating: false,
-  streaming: null,
+  path: [], generating: false, streaming: null,
   bodies: new Map(),
   connected: false,
   composer: null,
@@ -35,27 +27,25 @@ let state = {
   context: null,
   text: "",
   pendingAction: 0,
-  pageAction: null,
-  pageResult: null,
-  shareText: null,
-  /** This connection's own drawer-row delete: the command in flight and the answer it got. */
-  conversationDelete: null,
-  conversationDeleteResult: null,
-  todo: [], subagents: [], parentConversationId: null,
+  pageAction: null, pageResult: null, shareText: null,
+  deletePreview: null, conversationDelete: null, conversationDeleteResult: null,
+  todo: [], goal: null, subagents: [], parentConversationId: null,
   // A real first event for each projection, including empty; reset at every selection/connection.
   initialToolsReady: 0,
   interactions: [],
   interactionPending: 0,
   /** This connection's own tool catalog: target identity, revision and the answered list. */
   sessionTools: null,
-  pendingPastes: [],
+  pendingPastes: [], admitted: [],
   snackbar: null,
   scrollRequest: null,
   branchReplacement: null,
   connectionId: null,
   /** Identified presentation barrier; the command remains unexecuted until the cover is opaque. */
   switching: null,
-};
+});
+let state = initialState();
+let sessionEpoch = 0;
 const bodySizes = new Map();
 let watched = new Set();
 // Rows the list still draws (its displayed page) while the next page is being fetched; eviction
@@ -104,6 +94,9 @@ function update(patch) {
 
 function send(command) {
   if (socket?.readyState !== WebSocket.OPEN) return false;
+  const scope = state.openId == null && state.composer?.newChatSync;
+  if (scope && ["draft", "send"].includes(command.type))
+    command = { ...command, syncDevice: scope.device, syncEnabled: scope.enabled };
   socket.send(JSON.stringify(command));
   return true;
 }
@@ -122,8 +115,8 @@ function select(conversationId, patch = {}) {
   const sameFamily = state.connected && !!state.connectionId && !!conversationId && !!family &&
     (conversationId === family || state.subagents.some(agent => agent.id === conversationId));
   update({ openId: conversationId, openStatus: conversationId ? "loading" : null,
-    path: [], generating: false, streaming: null, bodies: new Map(), scrollRequest: null, branchReplacement: null,
-    pageAction: null, pageResult: null, shareText: null, todo: [], initialToolsReady: 0,
+    path: [], admitted: [], generating: false, streaming: null, bodies: new Map(), scrollRequest: null, branchReplacement: null,
+    pageAction: null, pageResult: null, shareText: null, todo: [], goal: null, initialToolsReady: 0,
     sessionTools: null,
     subagents: sameFamily ? state.subagents : [],
     parentConversationId: sameFamily && conversationId !== family ? family : null,
@@ -204,7 +197,7 @@ function receive(event, size) {
       break;
     case "todo":
       if ((event.conversationId ?? null) !== state.openId || event.seq !== openSeq) return;
-      update({ todo: event.items || [], initialToolsReady: state.initialToolsReady | 2 });
+      update({ todo: event.items || [], goal: event.goal || null, initialToolsReady: state.initialToolsReady | 2 });
       break;
     case "interactions":
       if ((event.conversationId ?? null) !== state.openId || event.seq !== openSeq) return;
@@ -233,7 +226,7 @@ function receive(event, size) {
       const changed = event.connectionId !== state.connectionId;
       if (changed) sessionToolsRevision += 1;
       if (changed) sessionToolsToggles = [];
-      update({ connectionId: event.connectionId,
+      update({ connectionId: event.connectionId, admitted: [],
         ...(changed ? { subagents: [], parentConversationId: null, initialToolsReady: 0, sessionTools: null } : {}) });
       break;
     }
@@ -258,6 +251,7 @@ function receive(event, size) {
     case "composer":
       if ((event.conversationId ?? null) !== state.openId || event.seq !== openSeq) return;
       update({ composer: event, generating: event.generating,
+        admitted: state.admitted.filter(item => !event.attachments?.some(a => a.id === item.localId)),
         text: event.editRevision >= editRevision ? event.text : state.text,
         pendingAction: event.actionId >= state.pendingAction ? 0 : state.pendingAction });
       break;
@@ -282,6 +276,11 @@ function receive(event, size) {
         ...(state.switching?.id === event.actionId ? { switching: { ...state.switching, result: event,
           confirmation: event.success && state.switching.confirmation } } : {}) });
       break;
+    case "conversation_delete_preview":
+      if (state.deletePreview && event.connectionId === state.connectionId && event.actionId === state.deletePreview.actionId &&
+          event.conversationId === state.deletePreview.conversationId && event.seq === state.deletePreview.seq)
+        update({ deletePreview: { ...event, ready: true } });
+      break;
     case "conversation_delete":
       // Only the request this browser sent settles its own dialog. A delete started by another
       // client arrives as a shorter list, and as Deleted when it took the open conversation.
@@ -304,7 +303,7 @@ function receive(event, size) {
       if (event.conversationId !== request?.command.conversationId || event.seq !== openSeq ||
           request.command.actionId !== event.actionId || request.phase !== "loading") return;
       update({ pendingAction: event.actionId >= state.pendingAction ? 0 : state.pendingAction,
-        switching: { ...request, target: event.path, result: event,
+        switching: { ...request, target: event.success ? event.path : state.path, result: event,
           confirmation: event.success && request.confirmation } });
       break;
     }
@@ -332,7 +331,15 @@ function receive(event, size) {
     case "streaming":
       if (event.conversationId !== state.openId || (event.seq ?? 0) !== openSeq) return;
       streamFrame = event.message ?? null;
-      showStreaming(streamFrame);
+      // Recompact starts a new full frame under the old row ID. Only that boundary
+      // invalidates a cached terminal. Late patches cannot resurrect a finished row.
+      if (streamFrame?.compact && !["SUCCESS", "ERROR", "STOPPED"].includes(streamFrame.status)
+          && state.bodies.has(streamFrame.id)) {
+        const bodies = new Map(state.bodies);
+        bodies.delete(streamFrame.id);
+        bodySizes.delete(streamFrame.id);
+        update({ bodies, streaming: streamFrame });
+      } else showStreaming(streamFrame);
       break;
     case "streaming_patch":
       if (event.conversationId !== state.openId || (event.seq ?? 0) !== openSeq ||
@@ -353,6 +360,7 @@ function receive(event, size) {
 
 function connect() {
   const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+  const epoch = sessionEpoch;
   const ws = new WebSocket(`${scheme}//${location.host}/api/sync`);
   socket = ws;
   ws.onopen = () => {
@@ -362,7 +370,7 @@ function connect() {
     sessionToolsToggles = [];
     update({ connected: true, composer: null, context: null, pendingAction: 0, pageAction: null, pageResult: null, shareText: null, branchReplacement: null, connectionId: null,
       conversationDelete: null, conversationDeleteResult: null, sessionTools: null,
-      listLoading: true, listLimit: 0, todo: [], subagents: [], parentConversationId: null,
+      listLoading: true, listLimit: 0, todo: [], goal: null, subagents: [], parentConversationId: null,
       initialToolsReady: 0, interactions: [], interactionPending: 0 });
     update({ searchQuery: "", searchResults: [], searchLoading: false, searchFailed: false });
     update({ conversationSearch: null });
@@ -384,13 +392,13 @@ function connect() {
     update({ connected: false, switching: state.switching ? { ...state.switching, phase: "settling", confirmation: false } : null,
       composer: null, context: null, pendingAction: 0, pageAction: null, pageResult: null, shareText: null, branchReplacement: null, connectionId: null,
       conversationDelete: null, conversationDeleteResult: null, sessionTools: null,
-      todo: [], subagents: [], parentConversationId: null, initialToolsReady: 0, interactions: [], interactionPending: 0,
+      todo: [], goal: null, subagents: [], parentConversationId: null, initialToolsReady: 0, interactions: [], interactionPending: 0,
       conversationSearch: null,
       searchQuery: "", searchResults: [], searchLoading: false, searchFailed: false,
       snackbar: state.pendingAction ? { id: ++noticeId, message: t.sendUnconfirmed } : state.snackbar });
     // A refused upgrade also arrives here, so the session decides between retrying and signing out.
     const signedIn = close.code !== CLOSE_VIOLATED_POLICY && (await sessionSignedIn().catch(() => true));
-    if (!running) return;
+    if (!running || epoch !== sessionEpoch || socket) return;
     if (!signedIn) {
       onSessionEnded();
       return;
@@ -511,7 +519,7 @@ export const sync = {
       const command = { type, connectionId: state.connectionId, conversationId: state.openId, messageId, seq: openSeq,
         actionId: ++nextAction, ...(type === "branch" ? { direction: values.direction,
           branchAnchorMessageId: entry.branchAnchorMessageId, branchAnchorParentId: entry.branchAnchorParentId,
-          branchIndex: entry.branchIndex, totalBranches: entry.totalBranches } : {}) };
+          branchIndex: entry.branchIndex, totalBranches: entry.totalBranches } : { requestId: values.requestId }) };
       update({ switching: { id: command.actionId, command, phase: "covering", confirmation: !!values.confirmation } });
       return command;
     }
@@ -530,20 +538,24 @@ export const sync = {
   renameConversation(conversationId, title) {
     return send({ type: "conversation_rename", conversationId, text: title });
   },
-  /**
-   * Ask the phone's conversation owner to delete one drawer row. The list it sends back is the
-   * success signal; the returned command is what settles the dialog through its own result.
-   */
-  deleteConversation(conversationId) {
-    if (!state.connected || state.conversationDelete || state.switching) return null;
-    const command = { type: "conversation_delete", conversationId, actionId: ++nextAction,
+  previewDelete(conversationId, messageId) {
+    const command = { type: "conversation_delete_preview", conversationId, messageId, actionId: ++nextAction,
       connectionId: state.connectionId, seq: openSeq };
+    if (!state.connected || !state.connectionId || state.conversationDelete || state.switching || !send(command)) return null;
+    update({ deletePreview: command });
+    return command.actionId;
+  },
+  deleteConversation(conversationId, preview) {
+    if (!state.connected || state.conversationDelete || state.switching || !preview?.requestId || preview !== state.deletePreview ||
+        preview.connectionId !== state.connectionId || preview.seq !== openSeq || preview.conversationId !== conversationId) return null;
+    const command = { type: "conversation_delete", conversationId, actionId: ++nextAction,
+      connectionId: state.connectionId, seq: openSeq, requestId: preview.requestId };
     if (conversationId === state.openId) {
-      update({ conversationDelete: command, conversationDeleteResult: null,
+      update({ deletePreview: null, conversationDelete: command, conversationDeleteResult: null,
         switching: { id: command.actionId, command, phase: "covering", confirmation: true } });
     } else {
       if (!send(command)) return null;
-      update({ conversationDelete: command, conversationDeleteResult: null });
+      update({ deletePreview: null, conversationDelete: command, conversationDeleteResult: null });
     }
     return command;
   },
@@ -554,6 +566,7 @@ export const sync = {
   },
   stop() {
     running = false;
+    sessionEpoch++;
     clearTimeout(retryTimer);
     const ws = socket;
     socket = null;
@@ -561,8 +574,12 @@ export const sync = {
     uploads.forEach(controller => controller.abort());
     editRevision = 0;
     openSeq = 0;
-    select(null, { connected: false, switching: null, composer: null, text: "", pendingAction: 0, snackbar: null, connectionId: null,
-      searchQuery: "", searchResults: [], searchLoading: false, searchFailed: false });
+    // A new sign-in must not inherit the previous browser session's drafts or files.
+    uploads.clear();
+    retryMs = 1_000;
+    onSessionEnded = () => {};
+    state = initialState();
+    select(null, state);
   },
   open(conversationId) {
     if (!state.connected || (conversationId === state.openId && !state.switching)) return;
@@ -616,7 +633,8 @@ export const sync = {
   },
   submit() {
     if (!state.connected || !state.composer || state.pendingAction ||
-        state.pendingPastes.some(item => item.conversationId === state.openId && item.uploading)) return;
+        state.admitted.length || state.pendingPastes.some(item =>
+          item.conversationId === state.openId && (item.uploading || item.queued))) return;
     const phase = state.composer.phase;
     if (phase !== "IDLE" && phase !== "WAITING") return;
     const drain = phase === "IDLE" && !state.text.trim() && !state.composer.attachments?.length && !state.generating && state.composer.queue?.length;
@@ -645,7 +663,7 @@ export const sync = {
     const selected = current && target.connectionId === current.connectionId && target.seq === current.seq &&
       target.conversationId === current.conversationId;
     const pending = files.map(file => ({ id: ++noticeId, file, target,
-      conversationId: target.conversationId, uploading: false }));
+      conversationId: target.conversationId, forcedType: "sandbox", uploading: false, queued: selected && state.composer?.sandboxAttachments && state.composer.phase === "IDLE" }));
     update({ pendingPastes: [...state.pendingPastes, ...pending] });
     if (selected && state.composer?.sandboxAttachments && state.composer.phase === "IDLE") {
       const upload = async () => { for (const item of pending) await this.retryPaste(item.id); };
@@ -656,14 +674,26 @@ export const sync = {
   async retryPaste(id) {
     const paste = state.pendingPastes.find(item => item.id === id);
     const target = this.attachmentTarget();
-    if (!paste || paste.uploading || !target || paste.conversationId !== state.openId ||
-        !state.composer?.sandboxAttachments || state.composer.phase !== "IDLE" ||
-        (paste.conversationId === null && (paste.target.connectionId !== target.connectionId || paste.target.seq !== target.seq))) return false;
+    if (!paste || paste.uploading) return false;
+    if (!target || paste.conversationId !== state.openId ||
+        (paste.forcedType === "sandbox" && !state.composer?.sandboxAttachments) || state.composer.phase !== "IDLE" ||
+        (paste.conversationId === null && (paste.target.connectionId !== target.connectionId || paste.target.seq !== target.seq))) {
+      update({ pendingPastes: state.pendingPastes.map(item => item === paste ? { ...paste, queued: false } : item) });
+      return false;
+    }
     // Retry is explicit. Bind it to the currently selected original conversation, never a new owner.
-    update({ pendingPastes: state.pendingPastes.map(item => item === paste ? { ...paste, uploading: true } : item) });
-    const uploaded = await this.uploadFiles([paste.file], "sandbox", target);
-    update({ pendingPastes: uploaded ? state.pendingPastes.filter(item => item.id !== id)
-      : state.pendingPastes.map(item => item.id === id ? { ...item, uploading: false } : item) });
+    const localId = `web-${target.connectionId}-${id}`;
+    const controller = new AbortController();
+    const active = { ...paste, localId, controller, uploading: true, queued: false };
+    update({ pendingPastes: state.pendingPastes.map(item => item === paste ? active : item) });
+    const epoch = sessionEpoch;
+    const uploaded = await this.postAttachment(paste.file, paste.forcedType, target, id, controller);
+    if (epoch !== sessionEpoch) return false;
+    const acknowledged = state.composer?.attachments?.some(a => a.id === localId);
+    const wait = uploaded && !acknowledged && target.connectionId === state.connectionId && target.seq === openSeq;
+    update({ admitted: wait ? [...state.admitted, { localId, name: paste.file.name }] : state.admitted,
+      pendingPastes: uploaded || acknowledged ? state.pendingPastes.filter(item => item.id !== id)
+        : state.pendingPastes.map(item => item.id === id ? { ...paste, queued: false, uploading: false } : item) });
     return uploaded;
   },
   downloadPaste(id) {
@@ -675,31 +705,35 @@ export const sync = {
     URL.revokeObjectURL(url);
   },
   discardPaste(id) {
+    state.pendingPastes.find(item => item.id === id)?.controller?.abort();
     update({ pendingPastes: state.pendingPastes.filter(item => item.id !== id) });
   },
   async uploadFiles(files, forcedType, target) {
     if (!target || target.connectionId !== state.connectionId || !state.connected) return false;
+    const pending = files.map(file => ({ id: ++noticeId, file, target, conversationId: target.conversationId,
+      forcedType, queued: true, uploading: false }));
+    update({ pendingPastes: [...state.pendingPastes, ...pending] });
     let succeeded = true;
-    for (const file of files) {
-      if (target.connectionId !== state.connectionId || !state.connected) return false;
-      const controller = new AbortController();
-      uploads.add(controller);
-      try {
-        const query = new URLSearchParams({ seq: String(target.seq), name: file.name, mime: file.type });
-        if (forcedType) query.set("type", forcedType);
-        const response = await fetch(`/api/attachments/${encodeURIComponent(target.connectionId)}?${query}`, {
-          method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/octet-stream" },
-          body: file, signal: controller.signal,
-        });
-        if (!response.ok) throw new Error(response.status === 413 ? t.fileTooLarge : t.fileLoadFailed);
-      } catch (error) {
-        succeeded = false;
-        if (error.name !== "AbortError" && target.connectionId === state.connectionId) {
-          update({ snackbar: { id: ++noticeId, message: error.message } });
-        }
-      } finally { uploads.delete(controller); }
-    }
+    for (const item of pending) if (!await this.retryPaste(item.id)) succeeded = false;
     return succeeded;
+  },
+  async postAttachment(file, forcedType, target, id, controller) {
+    uploads.add(controller);
+    try {
+      const query = new URLSearchParams({ seq: String(target.seq), name: file.name, mime: file.type, uploadId: String(id) });
+      if (forcedType) query.set("type", forcedType);
+      const response = await fetch(`/api/attachments/${encodeURIComponent(target.connectionId)}?${query}`, {
+        method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/octet-stream" },
+        body: file, signal: controller.signal,
+      });
+      if (!response.ok) throw new Error(response.status === 413 ? t.fileTooLarge : t.fileLoadFailed);
+      return true;
+    } catch (error) {
+      if (error.name !== "AbortError" && target.connectionId === state.connectionId) {
+        update({ snackbar: { id: ++noticeId, message: error.message } });
+      }
+      return false;
+    } finally { uploads.delete(controller); }
   },
   attachmentCommand(type, attachmentId, config = {}, target = this.attachmentTarget()) {
     if (!target || target.connectionId !== state.connectionId || target.seq !== openSeq ||

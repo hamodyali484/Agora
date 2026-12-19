@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.input.*
 
@@ -140,6 +141,7 @@ internal fun MessageItem(
     onFork: (String) -> Unit = {},
     onShare: (String) -> Unit = {},
     deleteTargetMessageId: String = message.id,
+    conversationId: String? = null,
     conversationMessages: () -> List<ChatMessage> = { emptyList() },
     onRecompact: (String) -> Unit = {},
     onDelete: (String, (Boolean) -> Unit) -> Boolean = { _, _ -> false },
@@ -149,6 +151,7 @@ internal fun MessageItem(
     onPdfPagesClick: ((pages: List<String>, startIndex: Int) -> Unit)? = null,
     onSegmentDetailRequest: (String, List<Int>, Boolean) -> Unit = { _, _, _ -> },
     onHeightChanged: (Int) -> Unit = {},
+    navigationHighlight: Boolean = false,
     searchQuery: String = "",
     activeSearchMatch: ConversationSearchMatch? = null,
     onSearchMatchPosition: (
@@ -222,27 +225,42 @@ internal fun MessageItem(
     }
 
     pendingDelete?.let { pending ->
+        val target = com.newoether.agora.ui.chat.rememberDeleteTarget(conversationId) {
+            pendingDelete = null
+        } ?: return@let
+        // Removing even the last visible shared branch must leave its root available for unseen siblings.
+        val request = if (target.record == null) pending else pending.copy(deletesConversation = false)
+        val scopeNote = when {
+            target.record == null -> null
+            message.isContextCompact() -> stringResource(R.string.peer_local_delete_desc)
+            else -> stringResource(R.string.peer_branch_desc, target.devices)
+        }
         val onConfirmDelete = {
-            if (confirmedDelete == null) {
-                confirmedDelete = pending
+            if (target.peer?.pairId != target.audience) {
+                pendingDelete = null
+            } else if (confirmedDelete == null) {
+                confirmedDelete = request
             }
             Unit
         }
-        if (pending.deletesConversation) {
+        if (request.deletesConversation) {
             MessageDeleteDialog(
                 deletesConversation = true,
+                scopeNote = scopeNote,
                 pending = confirmedDelete != null,
                 onConfirm = onConfirmDelete,
                 onDismiss = { if (confirmedDelete == null) pendingDelete = null },
             )
         } else if (message.isContextCompact()) {
             ContextCompactDeleteDialog(
+                scopeNote = scopeNote,
                 pending = confirmedDelete != null,
                 onConfirm = onConfirmDelete,
                 onDismiss = { if (confirmedDelete == null) pendingDelete = null },
             )
         } else {
             MessageDeleteDialog(
+                scopeNote = scopeNote,
                 pending = confirmedDelete != null,
                 onConfirm = onConfirmDelete,
                 onDismiss = { if (confirmedDelete == null) pendingDelete = null },
@@ -318,6 +336,10 @@ internal fun MessageItem(
 
     Row(
         modifier = modifier
+            .background(
+                navigationFill(navigationHighlight && message.participant == Participant.MODEL, Color.Transparent),
+                selectionRippleShape,
+            )
             .fillMaxWidth()
             .onSizeChanged {
                 onHeightChanged(it.height)
@@ -376,6 +398,7 @@ internal fun MessageItem(
                         message = displayMessage,
                         shape = shape,
                         backgroundColor = backgroundColor,
+                        navigationHighlight = navigationHighlight,
                         textColor = textColor,
                         contextAlpha = contextAlpha,
                         isEditing = isEditing,
@@ -484,6 +507,7 @@ internal fun MessageItem(
             onMediaClick = onMediaClick,
             titleOverride = stringResource(R.string.select_text),
             directSelectableTextContent = displayMessage.text,
+            selectionSearch = searchHighlight,
             onDismiss = { showUserTextSelection = false },
         )
     }

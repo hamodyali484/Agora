@@ -54,7 +54,8 @@ interface StorageUsageDao {
             COALESCE(SUM(
                 COALESCE(length(CAST(images AS BLOB)), 0) +
                 COALESCE(length(CAST(attachmentMeta AS BLOB)), 0) +
-                COALESCE(length(CAST(sourceJson AS BLOB)), 0)
+                COALESCE(length(CAST(sourceJson AS BLOB)), 0) +
+                COALESCE(length(CAST(planSnapshotJson AS BLOB)), 0)
             ), 0) AS metadataBytes
         FROM messages
         WHERE conversationId IN (:conversationIds)
@@ -85,6 +86,6 @@ interface StorageUsageDao {
     @Query("SELECT conversationId, directory FROM conversation_attachment_directories")
     suspend fun attachmentDirectories(): List<ConversationAttachmentDirectory>
 
-    @Query("SELECT id, title, parentConversationId, taskId, lastUpdated, dataChangedAt FROM conversations")
+    @Query("SELECT id, title, parentConversationId, taskId, lastUpdated, dataChangedAt FROM conversations WHERE $VISIBLE_CONVERSATION")
     suspend fun conversations(): List<ConversationOwnership>
 }

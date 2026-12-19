@@ -23,6 +23,7 @@ import com.newoether.agora.data.local.ProviderContextTopologySnapshot
 import com.newoether.agora.data.local.RunEntity
 import com.newoether.agora.data.local.RunGraphCommit
 import com.newoether.agora.data.local.SemanticIndexLedgerEntity
+import com.newoether.agora.data.local.SemanticLedgerStateRow
 import com.newoether.agora.data.local.SemanticModelSnapshot
 import com.newoether.agora.data.local.ToolRoundCommit
 import com.newoether.agora.data.local.commitSemanticEmbedding
@@ -73,6 +74,9 @@ class ConversationRepository(
 
     fun observeConversation(id: String): Flow<ChatConversation?> =
         chatDao.observeConversation(id).map { it?.toConversation() }
+
+    internal suspend fun isHiddenBySync(id: String): Boolean =
+        database?.syncHistoryDao()?.isHidden(id) == true
 
     fun observeNewChatPersist(): Flow<NewChatPersistEntity?> =
         chatDao.observeNewChatPersist()
@@ -189,6 +193,12 @@ class ConversationRepository(
     suspend fun touchConversationData(conversationId: String): Boolean =
         chatDao.touchConversationData(conversationId, System.currentTimeMillis()) == 1
 
+    internal suspend fun recordInputPlan(
+        conversationId: String, runId: String, pass: Int, messageId: String, snapshot: String,
+    ): Boolean = chatDao.recordInputPlan(
+        conversationId, runId, pass, messageId, snapshot, System.currentTimeMillis(),
+    )
+
     var prepareConversationDeletion: suspend (String) -> Unit = {}
 
     suspend fun deleteConversation(id: String) = deleteConversationWithChildren(id)
@@ -269,6 +279,7 @@ class ConversationRepository(
         conversationSettingsJson: String?,
         expectedNewChatPersist: NewChatPersistEntity?,
         at: Long = System.currentTimeMillis(),
+        onFirstInput: (suspend (String) -> Unit)? = null,
     ): RunGraphCommit {
         lateinit var graph: RunGraphCommit
         var scheduled = false
@@ -286,6 +297,7 @@ class ConversationRepository(
                 at,
             )
             claimMessageDirectories(graph.messages)
+            onFirstInput?.invoke(conversation.id)
             scheduled = when {
                 previousRaw == null -> false
                 previous == null -> enqueueAttachmentReconcile()
@@ -538,7 +550,9 @@ class ConversationRepository(
         messageId: String,
         modelName: String,
         expectedSelections: Map<String?, String>,
+        planSnapshotJson: String? = null,
     ): MessageEntity = chatDao.beginRecompactContextCompact(
+        planSnapshotJson = planSnapshotJson,
         replacementRun = replacementRun,
         messageId = messageId,
         modelName = modelName,
@@ -622,6 +636,9 @@ class ConversationRepository(
         if (modelIds.isEmpty()) emptyList() else checkNotNull(database) {
             "Semantic ledger reads require the production database"
         }.semanticIndexDao().getLedgers(modelIds)
+    fun observeSemanticLedgerStates(): Flow<List<SemanticLedgerStateRow>> =
+        checkNotNull(database) { "Semantic ledger observation requires the production database" }
+            .semanticIndexDao().observeLedgerStates()
     suspend fun deleteSemanticModel(modelId: String) {
         checkNotNull(database) { "Semantic model deletion requires the production database" }
             .deleteSemanticModel(modelId)
