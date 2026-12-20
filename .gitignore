@@ -44,3 +44,6 @@ app/libs/*.aar
 signing.properties
 AGENTS.md
 agents.md
+
+# CI trace output
+/.trace/
